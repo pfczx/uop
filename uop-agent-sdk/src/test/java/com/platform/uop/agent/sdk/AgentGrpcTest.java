@@ -34,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -185,5 +186,33 @@ class AgentGrpcTest {
         agentGrpc.disconnect();
 
         assertThat(channel.isShutdown()).isTrue();
+    }
+
+    @Test
+    void disconnect_whenChannelIsNull_isNoOp() {
+        AgentGrpc noChannelGrpc = new AgentGrpc(mockSession, "localhost", 0, null);
+
+        noChannelGrpc.disconnect();
+
+        assertThat(channel.isShutdown()).isFalse();
+    }
+
+    @Test
+    void onError_whenSessionNotRunning_doesNotHandleError() {
+        org.mockito.Mockito.when(mockSession.isRunning()).thenReturn(false);
+        Throwable cause = new RuntimeException("Connection error");
+
+        agentGrpc.onError(cause);
+
+        verify(mockSession, never()).handleConnectionError(any(Throwable.class));
+    }
+
+    @Test
+    void onCompleted_whenSessionNotRunning_doesNotHandleClosed() {
+        org.mockito.Mockito.when(mockSession.isRunning()).thenReturn(false);
+
+        agentGrpc.onCompleted();
+
+        verify(mockSession, never()).handleConnectionClosed();
     }
 }

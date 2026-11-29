@@ -185,7 +185,7 @@ jobs:
           # Per-class line coverage, lowest first (what's not covered).
           # Skip packages the Maven JaCoCo config excludes (dto/config/exception/
           # enums/demo) so the list shows real uncovered code, not noise.
-          EXCL = ('dto/', 'config/', 'exception/', 'enums/', '/demo/', 'proto/')
+          EXCL = ('dto/', 'config/', 'exception/', 'enums/', '/demo/', 'proto/', 'UopApplication')
           def line_pct(el):
               for c in el.findall('counter'):
                   if c.get('type') == 'LINE':

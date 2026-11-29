@@ -68,4 +68,21 @@ class CredentialStoreTest {
         String result = store2.load();
         assertEquals("cred-99", result);
     }
+
+    @Test
+    void load_whenPathIsDirectory_throwsIllegalState() throws Exception {
+        Path dir = tempDir.resolve("subdir");
+        Files.createDirectories(dir);
+        CredentialStore storeForDir = new CredentialStore(dir);
+
+        assertThrows(IllegalStateException.class, () -> storeForDir.load());
+    }
+
+    @Test
+    void clear_whenPathDoesNotExist_isNoOp() {
+        CredentialStore storeForMissing = new CredentialStore(tempDir.resolve("missing-creds"));
+
+        assertDoesNotThrow(storeForMissing::clear);
+        assertNull(storeForMissing.load());
+    }
 }

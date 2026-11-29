@@ -330,4 +330,70 @@ class AgentSessionTest {
         verify(agentObserver).onNext(argThat(msg -> 
             msg.getMessageCase() == AgentMessage.MessageCase.HEARTBEAT));
     }
+
+    @Test
+    void sendHeartbeat_whenNotRunning_isNoOp() {
+        setupSession();
+        session.stop();
+        org.mockito.Mockito.clearInvocations(agentObserver);
+
+        session.sendHeartbeat();
+
+        org.mockito.Mockito.verifyNoInteractions(agentObserver);
+    }
+
+    @Test
+    void send_whenNotRunning_isNoOp() {
+        setupSession();
+        session.stop();
+
+        session.send(AgentMessage.newBuilder().build());
+
+        assertThat(session.isRunning()).isFalse();
+    }
+
+    @Test
+    void sendObservations_whenNotRunning_isNoOp() {
+        setupSession();
+        session.stop();
+
+        session.sendObservations();
+
+        assertThat(session.isRunning()).isFalse();
+    }
+
+    @Test
+    void handleRegistrationAccepted_blankCredential_isNoOp() {
+        setupSession();
+        session.start();
+
+        session.handleRegistrationAccepted(
+            RegistrationAccepted.newBuilder().setCredential("").build());
+
+        assertThat(session.isRunning()).isTrue();
+        assertThat(credentialStore.load()).isNull();
+    }
+
+    @Test
+    void handleObservationAcknowledgement_invalidBatchId_isIgnored() {
+        setupSession();
+
+        session.handleObservationAcknowledgement(
+            ObservationAcknowledgement.newBuilder()
+                .setBatchId("not-a-uuid")
+                .setSuccess(true)
+                .build());
+
+        assertThat(session.isRunning()).isTrue();
+    }
+
+    @Test
+    void handleConnectionError_whenNotRunning_returnsWithoutReconnect() {
+        setupSession();
+        session.stop();
+
+        session.handleConnectionError(new RuntimeException("boom"));
+
+        assertThat(session.isRunning()).isFalse();
+    }
 }

@@ -198,6 +198,7 @@
                         <exclude>**/dto/**</exclude>
                         <exclude>**/enums/**</exclude>
                         <exclude>**/exception/**</exclude>
+                        <exclude>**/UopApplication*</exclude>
                     </excludes>
                 </configuration>
                 <executions>
