@@ -12,24 +12,31 @@
     .app-status { display: flex; gap: 1rem; align-items: center; font-size: 0.8rem; color: #94a3b8; flex-wrap: wrap; }
     .pill { background: #1f2937; border: 1px solid #374151; border-radius: 999px; padding: 0.15rem 0.6rem; }
     .pill .val { color: #22d3ee; font-weight: 700; }
-    main { max-width: 1300px; margin: 0 auto; padding: 1.5rem; display: grid; grid-template-columns: 340px 1fr; gap: 1rem; }
+    .pill .val.on { color: #4ade80; }
+    .pill .val.off { color: #f87171; }
+    main { max-width: 1400px; margin: 0 auto; padding: 1.5rem; display: grid; grid-template-columns: 360px 1fr; gap: 1rem; align-items: start; }
     .sidebar { display: flex; flex-direction: column; gap: 1rem; height: fit-content; }
     .card { background: #111827; border: 1px solid #1f2937; border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
-    .card h2 { margin: 0; font-size: 0.85rem; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid #1f2937; padding-bottom: 0.4rem; }
+    .card h2 { margin: 0; font-size: 0.85rem; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid #1f2937; padding-bottom: 0.4rem; display: flex; justify-content: space-between; align-items: center; }
+    .card h2 .hint { font-size: 0.62rem; color: #64748b; text-transform: none; letter-spacing: 0; font-weight: 400; }
     .control-row { display: flex; flex-direction: column; gap: 0.5rem; }
-    .control-row.inline { flex-direction: row; gap: 0.5rem; align-items: center; }
+    .control-row.inline { flex-direction: row; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
     label { display: block; font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 0.2rem; }
     input, select { width: 100%; padding: 0.5rem 0.7rem; background: #0b1120; border: 1px solid #374151; color: #e2e8f0; border-radius: 6px; font-size: 0.9rem; }
     select { cursor: pointer; }
-    .control-row.inline input, .control-row.inline select { width: auto; flex: 1 1 0; min-width: 60px; max-width: 180px; }
+    .control-row.inline input, .control-row.inline select { width: auto; flex: 1 1 0; min-width: 70px; max-width: 190px; }
     button { width: 100%; padding: 0.55rem 0.9rem; background: #2563eb; border: none; border-radius: 6px; color: #fff; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
     button:hover { background: #3b82f6; }
     button.secondary { background: #374151; }
     button.secondary:hover { background: #4b5563; }
     button.danger { background: #dc2626; }
     button.danger:hover { background: #ef4444; }
+    button.success { background: #059669; }
+    button.success:hover { background: #10b981; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .resp { margin-top: 0.5rem; padding: 0.5rem; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; white-space: pre-wrap; word-break: break-all; max-height: 160px; overflow-y: auto; border-radius: 6px; }
+    .btn-row { display: flex; gap: 0.5rem; }
+    .btn-row button { flex: 1 1 0; }
+    .resp { margin-top: 0.5rem; padding: 0.5rem; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; white-space: pre-wrap; word-break: break-all; max-height: 160px; overflow-y: auto; }
     .resp.ok { background: #064e3b; color: #86efac; border: 1px solid #10b981; }
     .resp.err { background: #450a0a; color: #fca5a5; border: 1px solid #ef4444; }
     .resp.hidden { display: none; }
@@ -37,12 +44,43 @@
     .empty { color: #6b7280; font-size: 0.8rem; text-align: center; padding: 1rem; }
     table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
     th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid #1f2937; }
-    th { color: #94a3b8; font-size: 0.7rem; text-transform: uppercase; }
+    th { color: #94a3b8; font-size: 0.7rem; text-transform: uppercase; position: sticky; top: 0; background: #111827; }
     tr:hover { background: #1f2937; }
     .badge { display: inline-block; font-size: 0.65rem; padding: 0.1rem 0.4rem; border-radius: 4px; font-weight: 600; }
     .badge.green { background: #065f46; color: #a7f3d0; }
     .badge.red { background: #7f1d1d; color: #fecaca; }
     .badge.blue { background: #1e3a8a; color: #bfdbfe; }
+    .badge.gray { background: #374151; color: #d1d5db; }
+
+    .list-row { padding: 0.4rem; border-bottom: 1px solid #1f2937; display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
+    .list-row:last-child { border-bottom: none; }
+    .list-row .name { font-weight: 600; }
+    .list-row .sub { font-size: 0.7rem; color: #94a3b8; }
+    .list-row .id { font-size: 0.7rem; color: #22d3ee; font-family: ui-monospace, monospace; }
+
+    .log { background: #05070d; border: 1px solid #1f2937; border-radius: 6px; padding: 0.5rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; line-height: 1.35; color: #94a3b8; white-space: pre-wrap; word-break: break-all; height: 180px; overflow-y: auto; }
+    .log .err { color: #fca5a5; }
+    .log .ok { color: #86efac; }
+
+    .obs-toolbar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.5rem; }
+    .obs-toolbar select, .obs-toolbar input { max-width: 220px; }
+    .obs-toolbar .spacer { flex: 1 1 auto; }
+    .switch { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: #94a3b8; cursor: pointer; user-select: none; }
+    .switch input { width: auto; }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.5rem; }
+    .stat { background: #0b1120; border: 1px solid #1f2937; border-radius: 8px; padding: 0.5rem 0.6rem; }
+    .stat .k { font-size: 0.62rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.03em; }
+    .stat .v { font-size: 0.95rem; font-weight: 700; color: #e2e8f0; font-family: ui-monospace, monospace; word-break: break-all; }
+    .stat .v.accent { color: #22d3ee; }
+    .spark { width: 100%; height: 120px; background: #0b1120; border: 1px solid #1f2937; border-radius: 8px; }
+    .table-wrap { max-height: 340px; overflow-y: auto; border: 1px solid #1f2937; border-radius: 8px; }
+    .test-row { display: flex; gap: 0.5rem; align-items: center; font-size: 0.75rem; padding: 0.25rem 0; border-bottom: 1px solid #1f2937; }
+    .test-row:last-child { border-bottom: none; }
+    .test-row .name { flex: 1 1 auto; }
+    .test-row .ms { color: #64748b; font-family: ui-monospace, monospace; font-size: 0.68rem; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+    @media (max-width: 1000px) { main { grid-template-columns: 1fr; } .two-col { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -53,38 +91,31 @@
       <div class="pill">Workspaces <span class="val" id="statWorkspaces">-</span></div>
       <div class="pill">Monitors <span class="val" id="statMonitors">-</span></div>
       <div class="pill">Batches <span class="val" id="statBatches">-</span></div>
+      <div class="pill">Agent <span class="val" id="statAgent">-</span></div>
     </div>
   </header>
   <main>
     <div class="sidebar">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Test Connection</div>
-        </div>
+        <h2>Test Connection</h2>
         <button onclick="callApi('GET','/ping',null,'respPing')">Test Ping</button>
         <div class="resp hidden" id="respPing"></div>
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Status</div>
-        </div>
+        <h2>Status</h2>
         <button class="secondary" onclick="refresh()">Refresh All</button>
         <div class="resp hidden" id="respStatus"></div>
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Clear Database</div>
-        </div>
-        <button class="danger" onclick="callApi('DELETE','/clear',null,'respClear')">Wipe Everything</button>
+        <h2>Clear Database</h2>
+        <button class="danger" onclick="clearAll()">Wipe Everything</button>
         <div class="resp hidden" id="respClear"></div>
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Add User</div>
-        </div>
+        <h2>Add User</h2>
         <input id="uEmail" placeholder="alice@example.com" />
         <input id="uPass" type="password" placeholder="password" value="password123" />
         <select id="uRole"><option>USER</option><option>ADMIN</option></select>
@@ -93,9 +124,7 @@
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Add Workspace</div>
-        </div>
+        <h2>Add Workspace</h2>
         <input id="wName" placeholder="Demo Workspace" />
         <input id="wDesc" placeholder="Description" />
         <button onclick="callApi('POST','/workspaces',{name:get('wName'),description:get('wDesc')},'respWs')">Create Workspace</button>
@@ -103,9 +132,7 @@
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Add Monitor</div>
-        </div>
+        <h2>Add Monitor</h2>
         <label>Workspace</label><select id="selWs"></select>
         <input id="mName" placeholder="Monitor Name" />
         <button onclick="addMonitor()">Create Monitor</button>
@@ -113,9 +140,19 @@
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Observations</div>
+        <h2>Agent <span class="hint" id="agentHint">stopped</span></h2>
+        <label>Monitor</label><select id="agentMon"></select>
+        <div class="btn-row">
+          <button class="success" id="btnAgentStart" onclick="startAgent()">Start Agent</button>
+          <button class="danger" id="btnAgentStop" onclick="stopAgent()">Stop</button>
         </div>
+        <div class="resp hidden" id="respAgent"></div>
+        <div class="muted">Live agent output (disk metrics every second):</div>
+        <pre class="log" id="agentLog">No agent output yet.</pre>
+      </div>
+
+      <div class="card">
+        <h2>Observations</h2>
         <label>Monitor</label><select id="selMon"></select>
         <div class="control-row inline">
           <input id="oMetric" value="cpu.usage" placeholder="metric" />
@@ -136,26 +173,40 @@
         <button onclick="bulkObs()">Generate Bulk</button>
         <div class="resp hidden" id="respBulk"></div>
       </div>
+
+      <div class="card">
+        <h2>Self Test</h2>
+        <button class="secondary" id="btnSelfTest" onclick="runSelfTest()">Run Full Self-Test</button>
+        <div id="selfTestResults" class="empty">Runs ping, CRUD, observations and agent checks.</div>
+      </div>
     </div>
 
-    <div style="display:flex;flex-direction:column;gap:1rem;">
-      <div class="card">
-        <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Workspaces</div>
-        <div id="listWs" class="empty">Loading...</div>
-      </div>
-
-      <div class="card">
-        <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Monitors</div>
-        <div id="listMon" class="empty">Loading...</div>
-      </div>
-
-      <div class="card">
-        <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;">Observations</div>
-        <div class="control-row inline" style="margin-bottom:0.5rem;">
-          <select id="selMonObs" onchange="loadObs()"></select>
-          <button class="secondary" onclick="loadObs()">Refresh</button>
+    <div style="display:flex;flex-direction:column;gap:1rem;min-width:0;">
+      <div class="two-col">
+        <div class="card">
+          <h2>Workspaces</h2>
+          <div id="listWs" class="empty">Loading...</div>
         </div>
-        <div id="listObs" class="empty">Select a monitor to see observations</div>
+        <div class="card">
+          <h2>Monitors</h2>
+          <div id="listMon" class="empty">Loading...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Observations <span class="hint" id="obsHint">select a monitor</span></h2>
+        <div class="obs-toolbar">
+          <select id="selMonObs" onchange="loadObs()"></select>
+          <select id="obsMetricFilter" onchange="renderObs()"><option value="">All metrics</option></select>
+          <label class="switch"><input type="checkbox" id="obsAuto" onchange="toggleAutoRefresh()" /> Auto-refresh</label>
+          <div class="spacer"></div>
+          <button class="secondary" style="width:auto;flex:0 0 auto;" onclick="loadObs()">Refresh</button>
+        </div>
+        <div id="obsStats" class="stat-grid" style="margin-bottom:0.75rem;"></div>
+        <svg id="obsSpark" class="spark" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
+        <div class="table-wrap" style="margin-top:0.75rem;">
+          <div id="listObs" class="empty">Select a monitor to see observations</div>
+        </div>
       </div>
     </div>
   </main>
@@ -163,14 +214,18 @@
   <script>
     const API = '/api/dev';
 
+    let currentObs = [];
+    let obsTimer = null;
+    let agentTimer = null;
+
     function get(id){ return document.getElementById(id).value; }
+    function esc(v){
+      return String(v === null || v === undefined ? '' : v)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
 
-    function callApi(method, path, body, respId) {
-      const el = document.getElementById(respId);
-      el.className = 'resp';
-      el.style.display = 'block';
-      el.textContent = 'Calling ' + method + ' ' + path + '...';
-
+    async function api(method, path, body){
       const opts = { method, credentials: 'same-origin' };
       if (body) {
         const fd = new URLSearchParams();
@@ -180,25 +235,44 @@
         opts.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
         opts.body = fd.toString();
       }
+      const res = await fetch(API + path, opts);
+      const text = await res.text();
+      let parsed;
+      try { parsed = text ? JSON.parse(text) : null; } catch { parsed = text; }
+      return { ok: res.ok, status: res.status, data: parsed };
+    }
 
-      fetch(API + path, opts)
-        .then(async res => {
-          const text = await res.text();
-          let parsed;
-          try { parsed = JSON.parse(text); } catch { parsed = text; }
-          el.className = 'resp ' + (res.ok ? 'ok' : 'err');
-          el.textContent = (res.ok ? '[OK] ' : '[ERROR] ') + res.status + ' ' + path + '\n' + JSON.stringify(parsed, null, 2);
-          if (res.ok) setTimeout(refresh, 300);
+    function callApi(method, path, body, respId) {
+      const el = document.getElementById(respId);
+      el.className = 'resp';
+      el.style.display = 'block';
+      el.textContent = 'Calling ' + method + ' ' + path + '...';
+      api(method, path, body)
+        .then(r => {
+          showResp(respId, r);
+          if (r.ok) setTimeout(refresh, 300);
         })
         .catch(err => {
           el.className = 'resp err';
           el.textContent = '[NETWORK ERROR] ' + err.message;
-          console.error(err);
         });
     }
 
+    function showResp(id, r){
+      const el = document.getElementById(id);
+      el.className = 'resp ' + (r.ok ? 'ok' : 'err');
+      el.style.display = 'block';
+      el.textContent = (r.ok ? '[OK] ' : '[ERROR] ') + r.status + '\n' + JSON.stringify(r.data, null, 2);
+    }
+
+    async function clearAll(){
+      const r = await api('DELETE', '/clear');
+      showResp('respClear', r);
+      if (r.ok) { currentObs = []; setTimeout(refresh, 300); }
+    }
+
     async function refresh(){
-      const r = await callApiRaw('GET','/status');
+      const r = await api('GET', '/status');
       if (r.ok && r.data) {
         const d = r.data;
         document.getElementById('statUsers').textContent = d.users;
@@ -207,110 +281,306 @@
         document.getElementById('statBatches').textContent = d.observationBatches;
       }
       await loadLists();
+      await refreshAgentStatus();
     }
 
-    async function callApiRaw(method, path, body){
-      const opts = { method, credentials: 'same-origin' };
-      if (body) {
-        const fd = new URLSearchParams();
-        for (const [k,v] of Object.entries(body)) fd.append(k, String(v));
-        opts.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
-        opts.body = fd.toString();
-      }
-      const res = await fetch(API + path, opts);
-      const text = await res.text();
-      let parsed;
-      try { parsed = JSON.parse(text); } catch { parsed = text; }
-      return { ok: res.ok, status: res.status, data: parsed };
+    function setOptions(select, items, selected){
+      const prev = selected !== undefined ? selected : select.value;
+      select.innerHTML = items.map(i => `<option value="${esc(i.value)}">${esc(i.label)}</option>`).join('');
+      if (prev && items.some(i => String(i.value) === String(prev))) select.value = prev;
     }
 
     async function loadLists(){
-      const rw = await callApiRaw('GET','/workspaces');
-      if (rw.ok) {
+      const rw = await api('GET', '/workspaces');
+      if (rw.ok && Array.isArray(rw.data)) {
         const ws = rw.data;
-        const html = ws.length ? ws.map(w => `<div style="padding:0.4rem;border-bottom:1px solid #1f2937;display:flex;justify-content:space-between;"><div><div style="font-weight:600">${w.name}</div><div style="font-size:0.7rem;color:#94a3b8">${w.description||''}</div></div><div style="font-size:0.7rem;color:#22d3ee">${w.id}</div></div>`).join('') : '<div class="empty">No workspaces</div>';
-        document.getElementById('listWs').innerHTML = html;
-        document.getElementById('selWs').innerHTML = ws.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+        document.getElementById('listWs').innerHTML = ws.length
+          ? ws.map(w => `<div class="list-row"><div><div class="name">${esc(w.name)}</div><div class="sub">${esc(w.description || '')}</div></div><div class="id">${esc(w.id)}</div></div>`).join('')
+          : '<div class="empty">No workspaces</div>';
+        setOptions(document.getElementById('selWs'), ws.map(w => ({value: w.id, label: w.name})));
       }
 
-      const rm = await callApiRaw('GET','/monitors');
-      if (rm.ok) {
+      const rm = await api('GET', '/monitors');
+      if (rm.ok && Array.isArray(rm.data)) {
         const ms = rm.data;
-        document.getElementById('listMon').innerHTML = ms.length ? ms.map(m => `<div style="padding:0.4rem;border-bottom:1px solid #1f2937;display:flex;justify-content:space-between;"><div><div style="font-weight:600">${m.name}</div><div style="font-size:0.7rem;color:#94a3b8">${m.descriptorName||'?'} · ${m.active ? 'active' : 'inactive'}</div></div><div style="font-size:0.7rem;color:#22d3ee">${m.id}</div></div>`).join('') : '<div class="empty">No monitors</div>';
-        document.getElementById('selMon').innerHTML = ms.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
-        document.getElementById('selMonObs').innerHTML = ms.map(m => `<option value="${m.id}">${m.name} (${m.descriptorName||'?'})</option>`).join('');
+        document.getElementById('listMon').innerHTML = ms.length
+          ? ms.map(m => `<div class="list-row"><div><div class="name">${esc(m.name)}</div><div class="sub">${esc(m.descriptorName || '?')} · ${m.active ? 'active' : 'inactive'}</div></div><div class="id">${esc(m.id)}</div></div>`).join('')
+          : '<div class="empty">No monitors</div>';
+        setOptions(document.getElementById('selMon'), ms.map(m => ({value: m.id, label: m.name})));
+        setOptions(document.getElementById('selMonObs'), ms.map(m => ({value: m.id, label: m.name + ' (' + (m.descriptorName || '?') + ')'})));
+        setOptions(document.getElementById('agentMon'), ms.map(m => ({value: m.id, label: m.name})));
+        const selObs = document.getElementById('selMonObs');
+        if (selObs.value) loadObs();
       }
     }
 
     async function addMonitor(){
       const wid = document.getElementById('selWs').value;
-      const name = document.getElementById('mName').value;
+      const name = get('mName');
       if (!wid) { showResp('respMon', {ok:false,status:400,data:{error:'Select a workspace'}}); return; }
-      const r = await callApiRaw('POST','/monitors',{workspaceId:wid,name:name});
-      showResp('respMon',r);
-      if(r.ok) setTimeout(loadLists,300);
+      const r = await api('POST', '/monitors', {workspaceId: wid, name: name});
+      showResp('respMon', r);
+      if (r.ok) { document.getElementById('mName').value = ''; setTimeout(refresh, 300); }
     }
 
     async function sendObs(){
       const mid = document.getElementById('selMon').value;
-      if (!mid) { showResp('respObs',{ok:false,status:400,data:{error:'Select a monitor'}}); return; }
-      const r = await callApiRaw('POST','/observations/send',{monitorId:mid,metric:get('oMetric'),value:get('oValue')});
-      showResp('respObs',r);
+      if (!mid) { showResp('respObs', {ok:false,status:400,data:{error:'Select a monitor'}}); return; }
+      const r = await api('POST', '/observations/send', {monitorId: mid, metric: get('oMetric'), value: get('oValue')});
+      showResp('respObs', r);
+      if (r.ok) setTimeout(loadObs, 300);
     }
 
     async function bulkObs(){
       const mid = document.getElementById('selMon').value;
-      if (!mid) { showResp('respBulk',{ok:false,status:400,data:{error:'Select a monitor'}}); return; }
-
+      if (!mid) { showResp('respBulk', {ok:false,status:400,data:{error:'Select a monitor'}}); return; }
       const body = {
         monitorId: mid,
-        batches: parseInt(get('bBatches')||1),
-        observationsPerBatch: parseInt(get('bPerBatch')||100),
+        batches: parseInt(get('bBatches') || '1'),
+        observationsPerBatch: parseInt(get('bPerBatch') || '100'),
         metric: get('bMetric'),
         mode: get('bMode')
       };
-      const min = get('bMin');
-      const max = get('bMax');
+      const min = get('bMin'), max = get('bMax');
       if (min !== '') body.minValue = min;
       if (max !== '') body.maxValue = max;
+      const r = await api('POST', '/observations/bulk', body);
+      showResp('respBulk', r);
+      if (r.ok) setTimeout(loadObs, 300);
+    }
 
-      const r = await callApiRaw('POST','/observations/bulk',body);
-      showResp('respBulk',r);
-      if(r.ok) setTimeout(()=>loadObs(),300);
+    // ---- Agent ----
+
+    async function refreshAgentStatus(){
+      const r = await api('GET', '/agents/status');
+      const pill = document.getElementById('statAgent');
+      const hint = document.getElementById('agentHint');
+      if (r.ok && r.data) {
+        const running = r.data.running;
+        pill.textContent = running ? 'running' : 'stopped';
+        pill.className = 'val ' + (running ? 'on' : 'off');
+        hint.textContent = running ? ('pid ' + r.data.pid) : 'stopped';
+        hint.style.color = running ? '#4ade80' : '#64748b';
+        document.getElementById('btnAgentStart').disabled = running;
+        document.getElementById('btnAgentStop').disabled = !running;
+        if (running && !agentTimer) agentTimer = setInterval(loadAgentLogs, 2000);
+        if (!running && agentTimer) { clearInterval(agentTimer); agentTimer = null; }
+      }
+    }
+
+    async function startAgent(){
+      const mid = document.getElementById('agentMon').value;
+      const body = mid ? {monitorId: mid} : null;
+      const r = await api('POST', '/agents/start', body);
+      showResp('respAgent', r);
+      await refreshAgentStatus();
+      await loadAgentLogs();
+      setTimeout(loadObs, 1500);
+    }
+
+    async function stopAgent(){
+      const r = await api('POST', '/agents/stop');
+      showResp('respAgent', r);
+      await refreshAgentStatus();
+      await loadAgentLogs();
+    }
+
+    async function loadAgentLogs(){
+      const r = await api('GET', '/agents/logs');
+      const el = document.getElementById('agentLog');
+      if (r.ok && Array.isArray(r.data)) {
+        const lines = r.data.slice(-300);
+        el.innerHTML = lines.length
+          ? lines.map(l => {
+              const cls = /\b(ERROR|WARN|Exception|failed)\b/i.test(l) ? 'err' : (/\b(Connected|Registered|acknowledged|OK)\b/i.test(l) ? 'ok' : '');
+              return `<span class="${cls}">${esc(l)}</span>`;
+            }).join('\n')
+          : 'No agent output yet.';
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+
+    // ---- Observations ----
+
+    function toggleAutoRefresh(){
+      const on = document.getElementById('obsAuto').checked;
+      if (obsTimer) { clearInterval(obsTimer); obsTimer = null; }
+      if (on) obsTimer = setInterval(loadObs, 3000);
+    }
+
+    function fmtBytes(n){
+      const units = ['B','KB','MB','GB','TB','PB'];
+      let v = n, i = 0;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+      return (i === 0 ? v : v.toFixed(2)) + ' ' + units[i];
+    }
+
+    function fmtValue(metric, value, type){
+      if (value === null || value === undefined) return '-';
+      if (typeof value === 'boolean') return value ? 'true' : 'false';
+      if (typeof value === 'string') return value;
+      const n = Number(value);
+      if (!isFinite(n)) return String(value);
+      if (metric && metric.endsWith('_bytes')) return fmtBytes(n);
+      if (metric && metric.endsWith('_percent')) return n.toFixed(2) + '%';
+      if (Number.isInteger(n)) return n.toLocaleString();
+      return n.toFixed(2);
     }
 
     async function loadObs(){
       const mid = document.getElementById('selMonObs').value;
-      if (!mid) { document.getElementById('listObs').innerHTML = '<div class="empty">Select a monitor</div>'; return; }
-
-      const el = document.getElementById('listObs');
-      el.innerHTML = '<div style="padding:0.5rem;"><div style="font-size:0.7rem;color:#94a3b8">Loading...</div></div>';
-
-      try {
-        const r = await callApiRaw('GET', '/observations/' + mid);
-        if (r.ok && Array.isArray(r.data) && r.data.length) {
-          const rows = r.data.map(o => {
-            const d = new Date(o.observedAt).toLocaleString();
-            return `<tr><td>${d}</td><td>${o.metric}</td><td>${o.value}</td></tr>`;
-          }).join('');
-          el.innerHTML = `<table><thead><tr><th>Time</th><th>Metric</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
-        } else {
-          el.innerHTML = '<div class="empty">No observations</div>';
-        }
-      } catch (err) {
-        el.innerHTML = '<div class="resp err">Error loading observations</div>';
-        console.error(err);
+      const hint = document.getElementById('obsHint');
+      if (!mid) {
+        currentObs = [];
+        document.getElementById('listObs').innerHTML = '<div class="empty">Select a monitor</div>';
+        document.getElementById('obsStats').innerHTML = '';
+        document.getElementById('obsSpark').innerHTML = '';
+        hint.textContent = 'select a monitor';
+        return;
+      }
+      const r = await api('GET', '/observations/' + mid);
+      if (r.ok && Array.isArray(r.data)) {
+        currentObs = r.data;
+        hint.textContent = r.data.length + ' recent observations';
+        renderObs();
       }
     }
 
-    function showResp(id,r){
-      const el = document.getElementById(id);
-      el.className = 'resp ' + (r.ok ? 'ok' : 'err');
-      el.style.display = 'block';
-      el.textContent = (r.ok ? '[OK] ' : '[ERROR] ') + r.status + '\n' + JSON.stringify(r.data,null,2);
+    function renderObs(){
+      const filter = document.getElementById('obsMetricFilter').value;
+      const metrics = [...new Set(currentObs.map(o => o.metric))];
+      setOptions(document.getElementById('obsMetricFilter'),
+        [{value:'', label:'All metrics'}].concat(metrics.map(m => ({value:m, label:m}))), filter);
+
+      const rows = filter ? currentObs.filter(o => o.metric === filter) : currentObs;
+
+      if (!rows.length) {
+        document.getElementById('obsStats').innerHTML = '';
+        document.getElementById('obsSpark').innerHTML = '';
+        document.getElementById('listObs').innerHTML = '<div class="empty">No observations</div>';
+        return;
+      }
+
+      const numeric = rows.filter(o => typeof o.value === 'number');
+      const stats = document.getElementById('obsStats');
+      if (numeric.length) {
+        const vals = numeric.map(o => o.value);
+        const min = Math.min(...vals), max = Math.max(...vals);
+        const avg = vals.reduce((a,b) => a+b, 0) / vals.length;
+        const last = numeric[0].value;
+        const metric = filter || numeric[0].metric;
+        stats.innerHTML = [
+          ['Count', rows.length, ''],
+          ['Min', fmtValue(metric, min), ''],
+          ['Max', fmtValue(metric, max), ''],
+          ['Avg', fmtValue(metric, avg), ''],
+          ['Last', fmtValue(metric, last), 'accent']
+        ].map(([k,v,c]) => `<div class="stat"><div class="k">${k}</div><div class="v ${c}">${esc(v)}</div></div>`).join('');
+        drawSpark(numeric.slice().reverse().map(o => o.value));
+      } else {
+        stats.innerHTML = `<div class="stat"><div class="k">Count</div><div class="v">${rows.length}</div></div>`;
+        document.getElementById('obsSpark').innerHTML = '';
+      }
+
+      const body = rows.map(o => {
+        const d = new Date(o.observedAt).toLocaleTimeString();
+        return `<tr><td>${esc(d)}</td><td>${esc(o.metric)}</td><td>${esc(fmtValue(o.metric, o.value, o.valueType))}</td><td><span class="badge gray">${esc(o.valueType || '?')}</span></td></tr>`;
+      }).join('');
+      document.getElementById('listObs').innerHTML =
+        `<table><thead><tr><th>Time</th><th>Metric</th><th>Value</th><th>Type</th></tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    function drawSpark(values){
+      const svg = document.getElementById('obsSpark');
+      if (!values || values.length < 2) { svg.innerHTML = ''; return; }
+      const W = 600, H = 120, P = 6;
+      const min = Math.min(...values), max = Math.max(...values);
+      const span = (max - min) || 1;
+      const step = (W - P*2) / (values.length - 1);
+      const pts = values.map((v,i) => {
+        const x = P + i * step;
+        const y = H - P - ((v - min) / span) * (H - P*2);
+        return x.toFixed(1) + ',' + y.toFixed(1);
+      }).join(' ');
+      const area = `${P},${H-P} ${pts} ${W-P},${H-P}`;
+      svg.innerHTML = `
+        <polygon points="${area}" fill="rgba(34,211,238,0.12)"></polygon>
+        <polyline points="${pts}" fill="none" stroke="#22d3ee" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>`;
+    }
+
+    // ---- Self test ----
+
+    async function runSelfTest(){
+      const btn = document.getElementById('btnSelfTest');
+      const out = document.getElementById('selfTestResults');
+      btn.disabled = true;
+      out.className = '';
+      const results = [];
+      const render = () => {
+        out.innerHTML = results.map(r =>
+          `<div class="test-row"><span class="badge ${r.ok ? 'green' : 'red'}">${r.ok ? 'PASS' : 'FAIL'}</span><span class="name">${esc(r.name)}</span><span class="ms">${r.ms}ms</span></div>`
+        ).join('') + (results.length ? '' : '<div class="empty">Running...</div>');
+      };
+      const step = async (name, fn) => {
+        const t = performance.now();
+        try {
+          const info = await fn();
+          results.push({name, ok: true, ms: Math.round(performance.now() - t), info});
+        } catch (e) {
+          results.push({name, ok: false, ms: Math.round(performance.now() - t), info: e.message});
+        }
+        render();
+      };
+      const assert = (cond, msg) => { if (!cond) throw new Error(msg || 'assertion failed'); };
+
+      await step('GET /ping', async () => {
+        const r = await api('GET', '/ping');
+        assert(r.ok && r.data === 'pong', 'expected pong');
+      });
+      await step('GET /status', async () => {
+        const r = await api('GET', '/status');
+        assert(r.ok && r.data && typeof r.data.monitors === 'number', 'bad status');
+      });
+      let monitorId = null;
+      await step('Create workspace', async () => {
+        const r = await api('POST', '/workspaces', {name: 'SelfTest ' + Date.now(), description: 'created by self-test'});
+        assert(r.ok && r.data.id, 'no workspace id');
+      });
+      await step('Create monitor', async () => {
+        const rw = await api('GET', '/workspaces');
+        assert(rw.ok && rw.data.length, 'no workspace to attach monitor');
+        const r = await api('POST', '/monitors', {workspaceId: rw.data[0].id, name: 'SelfTest Monitor'});
+        assert(r.ok && r.data.id, 'no monitor id');
+        monitorId = r.data.id;
+      });
+      await step('Send observation', async () => {
+        assert(monitorId, 'no monitor');
+        const r = await api('POST', '/observations/send', {monitorId, metric: 'selftest.metric', value: '1.5'});
+        assert(r.ok && r.data.savedCount >= 1, 'observation not saved');
+      });
+      await step('Bulk observations', async () => {
+        const r = await api('POST', '/observations/bulk', {monitorId, batches: '1', observationsPerBatch: '5', metric: 'selftest.bulk', mode: 'random', minValue: '0', maxValue: '10'});
+        assert(r.ok && r.data.totalObservations === 5, 'bulk count mismatch');
+      });
+      await step('List observations', async () => {
+        const r = await api('GET', '/observations/' + monitorId);
+        assert(r.ok && Array.isArray(r.data) && r.data.length >= 6, 'expected >=6 observations');
+      });
+      await step('Agent status', async () => {
+        const r = await api('GET', '/agents/status');
+        assert(r.ok && typeof r.data.running === 'boolean', 'bad agent status');
+      });
+      await step('Agent logs', async () => {
+        const r = await api('GET', '/agents/logs');
+        assert(r.ok && Array.isArray(r.data), 'bad agent logs');
+      });
+
+      btn.disabled = false;
+      await refresh();
     }
 
     refresh();
+    loadAgentLogs();
   </script>
 </body>
 </html>

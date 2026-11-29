@@ -28,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jacoco-sdk
-          path: "**/target/jacoco.exec"
+          path: uop-agent-sdk/target/jacoco.exec
           if-no-files-found: ignore
 
   test-collectors:
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jacoco-collectors
-          path: "**/target/jacoco.exec"
+          path: uop-agent-collectors/target/jacoco.exec
           if-no-files-found: ignore
 
   test-backend:
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jacoco-backend
-          path: "**/target/jacoco.exec"
+          path: uop-backend/target/jacoco.exec
           if-no-files-found: ignore
 
   test-e2e:
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jacoco-e2e
-          path: "**/target/jacoco.exec"
+          path: uop-backend/target/jacoco.exec
           if-no-files-found: ignore
 
   coverage:
@@ -95,16 +95,34 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: jacoco-exec
-      - name: Stage jacoco.exec files into module target dirs
+      - name: Merge jacoco.exec files per module
         run: |
-          find jacoco-exec -name 'jacoco.exec' -print0 \
-            | while IFS= read -r -d '' f; do
-                module=$(echo "$f" | sed -E 's#jacoco-exec/[^/]+/(uop-[^/]+)/.*#\1#')
-                if [ -d "$module" ]; then
-                  mkdir -p "$module/target"
-                  cp "$f" "$module/target/jacoco.exec"
-                fi
-              done
+          set -e
+          curl -sSL -o /tmp/jacoco.zip \
+            https://repo1.maven.org/maven2/org/jacoco/jacoco/0.8.12/jacoco-0.8.12.zip
+          unzip -q /tmp/jacoco.zip -d /tmp/jacoco
+          CLI=$(find /tmp/jacoco -name 'jacococli.jar' | head -1)
+          echo "Using JaCoCo CLI: $CLI"
+
+          # Each CI job uploads only its own module's exec, but the same module
+          # can appear in several jobs (e.g. uop-backend from both the main test
+          # run and the e2e run). Merge them instead of overwriting, otherwise
+          # whichever file is copied last wins and coverage silently collapses.
+          for module in $(find jacoco-exec -name 'jacoco.exec' \
+              | sed -E 's#^.*/(uop-[^/]+)/target/jacoco.exec$#\1#' | sort -u); do
+            if [ ! -d "$module" ]; then
+              continue
+            fi
+            execs=()
+            while IFS= read -r -d '' f; do execs+=("$f"); done \
+              < <(find jacoco-exec -name 'jacoco.exec' -path "*/$module/target/*" -print0)
+            if [ ${#execs[@]} -eq 0 ]; then
+              continue
+            fi
+            mkdir -p "$module/target"
+            java -jar "$CLI" merge "${execs[@]}" --destfile "$module/target/jacoco.exec"
+            echo "Merged ${#execs[@]} exec file(s) into $module/target/jacoco.exec"
+          done
       - name: Compile modules (no tests)
         run: ./mvnw -T 1C -B verify -DskipTests
       - name: Merge exec files and generate combined coverage (printed to log)
