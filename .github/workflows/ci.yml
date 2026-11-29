@@ -28,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jacoco-sdk
-          path: uop-agent-sdk/target/jacoco.exec
+          path: "**/target/jacoco.exec"
           if-no-files-found: ignore
 
   test-collectors:
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jacoco-collectors
-          path: uop-agent-collectors/target/jacoco.exec
+          path: "**/target/jacoco.exec"
           if-no-files-found: ignore
 
   test-backend:
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jacoco-backend
-          path: uop-backend/target/jacoco.exec
+          path: "**/target/jacoco.exec"
           if-no-files-found: ignore
 
   test-e2e:
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jacoco-e2e
-          path: uop-backend/target/jacoco.exec
+          path: "**/target/jacoco.exec"
           if-no-files-found: ignore
 
   coverage:
@@ -98,16 +98,20 @@ jobs:
       - name: Merge jacoco.exec files per module
         run: |
           set -e
+          rm -rf /tmp/jacoco /tmp/jacoco.zip
           curl -sSL -o /tmp/jacoco.zip \
             https://repo1.maven.org/maven2/org/jacoco/jacoco/0.8.12/jacoco-0.8.12.zip
           unzip -q /tmp/jacoco.zip -d /tmp/jacoco
           CLI=$(find /tmp/jacoco -name 'jacococli.jar' | head -1)
           echo "Using JaCoCo CLI: $CLI"
+          echo "Downloaded exec files:"
+          find jacoco-exec -name 'jacoco.exec' -print
 
-          # Each CI job uploads only its own module's exec, but the same module
-          # can appear in several jobs (e.g. uop-backend from both the main test
-          # run and the e2e run). Merge them instead of overwriting, otherwise
-          # whichever file is copied last wins and coverage silently collapses.
+          # The same module can appear in several artifacts (every job builds
+          # its dependencies via -am, and uop-backend comes from both the main
+          # test run and the e2e run). Merge them instead of overwriting,
+          # otherwise whichever file is copied last wins and coverage silently
+          # collapses.
           for module in $(find jacoco-exec -name 'jacoco.exec' \
               | sed -E 's#^.*/(uop-[^/]+)/target/jacoco.exec$#\1#' | sort -u); do
             if [ ! -d "$module" ]; then
@@ -128,15 +132,21 @@ jobs:
       - name: Merge exec files and generate combined coverage (printed to log)
         run: |
           set -e
-          curl -sSL -o /tmp/jacoco.zip \
-            https://repo1.maven.org/maven2/org/jacoco/jacoco/0.8.12/jacoco-0.8.12.zip
-          unzip -q /tmp/jacoco.zip -d /tmp/jacoco
           CLI=$(find /tmp/jacoco -name 'jacococli.jar' | head -1)
+          if [ -z "$CLI" ]; then
+            rm -rf /tmp/jacoco /tmp/jacoco.zip
+            curl -sSL -o /tmp/jacoco.zip \
+              https://repo1.maven.org/maven2/org/jacoco/jacoco/0.8.12/jacoco-0.8.12.zip
+            unzip -q /tmp/jacoco.zip -d /tmp/jacoco
+            CLI=$(find /tmp/jacoco -name 'jacococli.jar' | head -1)
+          fi
           echo "Using JaCoCo CLI: $CLI"
 
+          # Merge the raw per-job exec files (not the staged per-module copies),
+          # so every job's coverage is always included regardless of staging.
           EXEC_FILES=()
           while IFS= read -r -d '' f; do EXEC_FILES+=("$f"); done \
-            < <(find . -name jacoco.exec -not -path './jacoco-exec/*' -print0)
+            < <(find ./jacoco-exec -name jacoco.exec -print0)
           CLASS_ARGS=()
           while IFS= read -r -d '' d; do
             # Skip generated protobuf classes (uop-proto): 0% coverable, would
