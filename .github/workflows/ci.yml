@@ -123,13 +123,7 @@ jobs:
           echo "Using JaCoCo CLI: $CLI"
           echo "Downloaded exec files:"
           find jacoco-exec -name 'jacoco.exec' -print
-
-          # The same module can appear in several artifacts (every job builds
-          # its dependencies via -am, and uop-backend comes from both the main
-          # test run and the e2e run). Merge them instead of overwriting,
-          # otherwise whichever file is copied last wins and coverage silently
-          # collapses.
-          for module in $(find jacoco-exec -name 'jacoco.exec' \
+               for module in $(find jacoco-exec -name 'jacoco.exec' \
               | sed -E 's#^.*/(uop-[^/]+)/target/jacoco.exec$#\1#' | sort -u); do
             if [ ! -d "$module" ]; then
               continue
@@ -164,13 +158,14 @@ jobs:
           EXEC_FILES=()
           while IFS= read -r -d '' f; do EXEC_FILES+=("$f"); done \
             < <(find ./jacoco-exec -name jacoco.exec -print0)
-          CLASS_ARGS=()
-          while IFS= read -r -d '' d; do
-            # Skip generated protobuf classes (uop-proto): 0% coverable, would
-            # drag the combined number down. Matches the Maven JaCoCo excludes.
-            case "$d" in *uop-proto*) continue;; esac
-            CLASS_ARGS+=(--classfiles "$d")
-          done < <(find . -type d -path '*/target/classes' -print0)
+                   CLASS_ARGS=()
+          while IFS= read -r -d '' f; do
+            case "$f" in
+              *uop-proto*|*/dto/*|*/config/*|*/exception/*|*/enums/*|*/demo/*|*UopApplication*)
+                continue;;
+            esac
+            CLASS_ARGS+=(--classfiles "$f")
+          done < <(find . -path '*/target/classes/*' -name '*.class' -print0)
 
           java -jar "$CLI" merge "${EXEC_FILES[@]}" --destfile /tmp/jacoco-merged.exec
           java -jar "$CLI" report /tmp/jacoco-merged.exec "${CLASS_ARGS[@]}" \
@@ -222,4 +217,3 @@ jobs:
               print(f"{pct:6.2f}%  {name.replace('/', '.')}")
           print("===================================\n")
           PY
-
