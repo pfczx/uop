@@ -48,6 +48,23 @@ jobs:
           path: "**/target/jacoco.exec"
           if-no-files-found: ignore
 
+  test-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build & test uop-agent
+        run: ./mvnw -T 1C -B -pl uop-agent -am verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-agent
+          path: "**/target/jacoco.exec"
+          if-no-files-found: ignore
+
   test-backend:
     runs-on: ubuntu-latest
     steps:
@@ -83,7 +100,7 @@ jobs:
           if-no-files-found: ignore
 
   coverage:
-    needs: [test-sdk, test-collectors, test-backend, test-e2e]
+    needs: [test-sdk, test-collectors, test-agent, test-backend, test-e2e]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
