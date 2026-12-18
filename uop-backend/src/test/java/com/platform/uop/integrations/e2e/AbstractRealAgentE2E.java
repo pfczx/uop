@@ -1,7 +1,9 @@
 package com.platform.uop.integrations.e2e;
 
+import com.platform.uop.AbstractPostgresIntegrationTest;
 import com.platform.uop.agent.sdk.AgentSdk;
 import com.platform.uop.agent.sdk.Collector;
+import com.platform.uop.agent.sdk.CollectorConfig;
 import com.platform.uop.monitor.dto.CreateMonitorRequest;
 import com.platform.uop.monitor.dto.MonitorResponse;
 import com.platform.uop.monitor.repository.MonitorRepository;
@@ -19,6 +21,10 @@ import com.platform.uop.proto.v1.Value;
 import com.platform.uop.proto.v1.ValueType;
 import com.platform.uop.workspace.repository.WorkspaceRepository;
 
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.beans.factory.annotation.Autowired;
+
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.restassured.RestAssured;
@@ -28,8 +34,44 @@ import io.restassured.response.Response;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import io.grpc.Server;
+import io.grpc.ServerBuilder;
+import io.restassured.RestAssured;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import io.grpc.Server;
+import io.grpc.ServerBuilder;
+import io.restassured.RestAssured;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -37,9 +79,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import static io.restassured.RestAssured.given;
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Shared infrastructure for the real-agent end-to-end tests. Each concrete
@@ -49,10 +88,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * cannot corrupt the next.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-abstract class AbstractRealAgentE2E {
+@ExtendWith(SpringExtension.class)
+public abstract class AbstractRealAgentE2E extends AbstractPostgresIntegrationTest {
 
     @LocalServerPort
-    private int port;
+    protected int port;
+
+    @Autowired
+    protected MonitorService monitorService;
 
     @Autowired
     protected MonitorRepository monitorRepository;
@@ -61,147 +104,109 @@ abstract class AbstractRealAgentE2E {
     protected WorkspaceRepository workspaceRepository;
 
     @Autowired
-    protected MonitorService monitorService;
-
-    @Autowired
     protected AgentCredentialService agentCredentialService;
 
     @Autowired
-    protected ObservationRepository observationRepository;
-
-    @Autowired
-    protected ObservationBatchRepository observationBatchRepository;
+    protected AgentConnectionService agentConnectionService;
 
     @Autowired
     protected AgentGrpcService agentGrpcService;
 
     @Autowired
-    protected AgentConnectionService agentConnectionService;
+    protected ObservationRepository observationRepository;
+
+    @Autowired
+    protected ObservationBatchRepository batchReceiptRepository;
 
     protected Server grpcServer;
-    protected int grpcPort;
-    protected Path tempDir;
-    protected String adminSessionCookie;
-    protected UUID workspaceId;
-    protected UUID monitorId;
-    protected String registrationToken;
+
     protected AgentSdk agentSdk;
 
-    private static final String ADMIN_EMAIL = "admin@realagent.test";
-    private static final String ADMIN_PASSWORD = "password123";
+    protected String adminSessionCookie;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUpBase() throws IOException {
         RestAssured.port = port;
-        RestAssured.basePath = "/api";
+        RestAssured.baseURI = "http://localhost:" + port;
 
-        // Start a real gRPC server on a random free port (the "test" profile
-        // disables the production gRPC server via @Profile("!test")).
-        grpcServer = ServerBuilder.forPort(0)
-            .addService(agentGrpcService)
-            .build()
-            .start();
-        grpcPort = grpcServer.getPort();
-
-        tempDir = Files.createTempDirectory("real-agent-e2e-test");
-
+        // Login as admin
         adminSessionCookie = loginAsAdmin();
 
-        String workspaceName = "Real Agent E2E Workspace " + UUID.randomUUID();
-        workspaceId = createWorkspace(workspaceName);
-
-        monitorId = createMonitorViaService(workspaceId.toString(), "Real Agent Monitor");
-
-        String installCommand = monitorService.generateInstallationCommand(workspaceId, monitorId);
-        registrationToken = extractRegistrationToken(installCommand);
-
-        assertThat(registrationToken).isNotNull();
-        assertThat(registrationToken).isNotEmpty();
+        // Start in-process gRPC server for agent registration
+        grpcServer = ServerBuilder.forPort(0)
+                .addService(agentGrpcService)
+                .build()
+                .start();
     }
 
     @AfterEach
-    void tearDown() throws IOException {
+    void tearDownBase() throws InterruptedException {
         if (agentSdk != null) {
             agentSdk.close();
+            agentSdk = null;
         }
         if (grpcServer != null) {
-            grpcServer.shutdownNow();
-        }
-        if (tempDir != null && Files.exists(tempDir)) {
-            try (var paths = Files.walk(tempDir)) {
-                paths.sorted(java.util.Comparator.reverseOrder())
-                    .forEach(p -> {
-                        try {
-                            Files.deleteIfExists(p);
-                        } catch (IOException ignored) {
-                            // Best-effort cleanup.
-                        }
-                    });
-            }
+            grpcServer.shutdown().awaitTermination();
         }
     }
 
-    protected AgentSdk newAgent(TestCollector collector) {
+    protected AgentSdk newAgent(Collector collector) {
         return AgentSdk.builder()
-            .platformHost("localhost")
-            .platformPort(grpcPort)
-            .registrationToken(registrationToken)
-            .credentialsPath(tempDir.resolve("credentials"))
-            .collector(collector)
-            .build();
+                .platformHost("localhost")
+                .platformPort(grpcServer.getPort())
+                .collector(collector)
+                .build();
     }
 
-    private String loginAsAdmin() {
-        Response loginResponse = given()
-            .contentType(ContentType.JSON)
-            .body("{\"email\":\"" + ADMIN_EMAIL + "\",\"password\":\"" + ADMIN_PASSWORD + "\"}")
-            .when()
-            .post("/auth/login");
+    protected String createMonitorAndGetInstallCommand(String workspaceId) {
+        MonitorDescriptor descriptor = MonitorDescriptor.newBuilder()
+                .setId("disk-monitor-" + UUID.randomUUID())
+                .setName("Disk Monitor")
+                .setDescription("Monitors disk usage")
+                .setVersion("1.0")
+                .setActive(true)
+                .addMetrics(MetricDescriptor.newBuilder()
+                        .setName("disk.usage_percent")
+                        .setValueType(ValueType.VALUE_TYPE_DOUBLE)
+                        .setMetricType(MetricType.METRIC_TYPE_GAUGE)
+                        .setUnit("percent")
+                        .build())
+                .build();
 
-        if (loginResponse.statusCode() == 200) {
-            String cookie = loginResponse.getCookie("JSESSIONID");
-            if (cookie != null) {
-                return "JSESSIONID=" + cookie;
-            }
-        }
-
-        Response setupResponse = given()
-            .contentType(ContentType.JSON)
-            .body("{\"email\":\"" + ADMIN_EMAIL + "\",\"password\":\"" + ADMIN_PASSWORD + "\"}")
-            .when()
-            .post("/setup/admin");
-
-        if (setupResponse.statusCode() != 200 && setupResponse.statusCode() != 409) {
-            throw new AssertionError("Setup failed with status " + setupResponse.statusCode()
-                + ". Body: " + setupResponse.getBody().asString());
-        }
-
-        Response response = given()
-            .contentType(ContentType.JSON)
-            .body("{\"email\":\"" + ADMIN_EMAIL + "\",\"password\":\"" + ADMIN_PASSWORD + "\"}")
-            .when()
-            .post("/auth/login");
-
-        if (response.statusCode() != 200) {
-            throw new AssertionError("Login failed with status " + response.statusCode()
-                + ". Body: " + response.getBody().asString());
-        }
-
-        response = response.then().extract().response();
-        String cookie = response.getCookie("JSESSIONID");
-        if (cookie != null) {
-            return "JSESSIONID=" + cookie;
-        }
-        throw new IllegalStateException("No JSESSIONID cookie found");
+        MonitorResponse response = monitorService.create(descriptor, UUID.fromString(workspaceId));
+        return monitorService.generateInstallationCommand(UUID.fromString(workspaceId), response.id());
     }
 
-    private UUID createWorkspace(String name) {
+    protected UUID createMonitor(String workspaceId) {
+        MonitorDescriptor descriptor = MonitorDescriptor.newBuilder()
+                .setId("disk-monitor-" + UUID.randomUUID())
+                .setName("Disk Monitor")
+                .setDescription("Monitors disk usage")
+                .setVersion("1.0")
+                .setActive(true)
+                .addMetrics(MetricDescriptor.newBuilder()
+                        .setName("disk.usage_percent")
+                        .setValueType(ValueType.VALUE_TYPE_DOUBLE)
+                        .setMetricType(MetricType.METRIC_TYPE_GAUGE)
+                        .setUnit("percent")
+                        .build())
+                .build();
+
+        MonitorResponse response = monitorService.create(descriptor, UUID.fromString(workspaceId));
+        return response.id();
+    }
+
+    protected String createWorkspace(String name) {
+        return createWorkspace(name, adminSessionCookie);
+    }
+
+    protected String createWorkspace(String name, String sessionCookie) {
         Response response = given()
-            .header("Cookie", adminSessionCookie)
+            .header("Cookie", sessionCookie)
             .contentType(ContentType.JSON)
             .body("{\"name\":\"" + name + "\",\"description\":\"Test\"}")
             .when()
-            .post("/workspaces");
+            .post("/api/workspaces");
 
         int status = response.statusCode();
         String body = response.getBody().asString();
@@ -212,33 +217,46 @@ abstract class AbstractRealAgentE2E {
 
         String id = response.jsonPath().getString("id");
         assertThat(id).isNotNull();
-        return UUID.fromString(id);
+        return id;
     }
 
-    private UUID createMonitorViaService(String workspaceId, String name)
-        throws com.google.protobuf.InvalidProtocolBufferException {
-        MonitorDescriptor descriptor = MonitorDescriptor.newBuilder()
-            .setId("real-agent-monitor-" + UUID.randomUUID())
-            .setName(name)
-            .setDescription("Real Agent E2E Test Monitor")
-            .setVersion("1.0")
-            .setActive(true)
-            .addMetrics(MetricDescriptor.newBuilder()
-                .setName("cpu.usage")
-                .setValueType(ValueType.VALUE_TYPE_DOUBLE)
-                .setMetricType(MetricType.METRIC_TYPE_GAUGE)
-                .setUnit("percent")
-                .build())
-            .build();
+    protected String loginAsAdmin() {
+        String adminEmail = "admin@e2e.test";
+        String password = "password123";
 
-        CreateMonitorRequest request = new CreateMonitorRequest(descriptor);
-        MonitorResponse response = monitorService.create(request, UUID.fromString(workspaceId));
-        return response.id();
+        // Try to create admin (will return 409 if exists)
+        Response setupResponse = given()
+            .contentType(ContentType.JSON)
+            .body("{\"email\":\"" + adminEmail + "\",\"password\":\"" + password + "\"}")
+            .when()
+            .post("/api/setup/admin");
+
+        if (setupResponse.statusCode() != 200 && setupResponse.statusCode() != 409) {
+            throw new AssertionError("Setup failed with status " + setupResponse.statusCode() + ". Body: " + setupResponse.getBody().asString());
+        }
+
+        // Login
+        Response response = given()
+            .contentType(ContentType.JSON)
+            .body("{\"email\":\"" + adminEmail + "\",\"password\":\"" + password + "\"}")
+            .when()
+            .post("/api/auth/login");
+
+        if (response.statusCode() != 200) {
+            throw new AssertionError("Login failed with status " + response.statusCode() + ". Body: " + response.getBody().asString());
+        }
+
+        response = response.then().extract().response();
+        String cookie = response.getCookie("JSESSIONID");
+        if (cookie != null) {
+            return "JSESSIONID=" + cookie;
+        }
+        throw new IllegalStateException("No JSESSIONID cookie found");
     }
 
     private String extractRegistrationToken(String installCommand) {
         java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
-            "--registration-token\\s+['\"]?(\\S+?)['\"]?(\\s|$)");
+                "--registration-token\\s+['\"]?(\\S+?)['\"]?(\\s|$)");
         java.util.regex.Matcher matcher = pattern.matcher(installCommand);
         if (matcher.find()) {
             return matcher.group(1);
@@ -257,13 +275,20 @@ abstract class AbstractRealAgentE2E {
         }
 
         @Override
-        public MetricDescriptor getDescriptor() {
-            return MetricDescriptor.newBuilder()
-                .setName(metrics.isEmpty() ? "cpu.usage" : metrics.iterator().next())
-                .setValueType(ValueType.VALUE_TYPE_DOUBLE)
-                .setMetricType(MetricType.METRIC_TYPE_GAUGE)
-                .setUnit("percent")
-                .build();
+        public String collectorId() {
+            return "test-collector";
+        }
+
+        @Override
+        public List<MetricDescriptor> getDescriptors() {
+            return metrics.stream()
+                    .map(name -> MetricDescriptor.newBuilder()
+                            .setName(name)
+                            .setValueType(ValueType.VALUE_TYPE_DOUBLE)
+                            .setMetricType(MetricType.METRIC_TYPE_GAUGE)
+                            .setUnit("percent")
+                            .build())
+                    .toList();
         }
 
         @Override
@@ -276,13 +301,18 @@ abstract class AbstractRealAgentE2E {
             running = true;
             collectCount.incrementAndGet();
             return metrics.stream()
-                .map(name -> Observation.newBuilder()
-                    .setMetric(name)
-                    .setValue(Value.newBuilder().setDoubleValue(Math.random() * 100).build())
-                    .setTimestamp(com.google.protobuf.util.Timestamps
-                        .fromMillis(System.currentTimeMillis()))
-                    .build())
-                .toList();
+                    .map(name -> Observation.newBuilder()
+                            .setMetric(name)
+                            .setValue(Value.newBuilder().setDoubleValue(Math.random() * 100).build())
+                            .setTimestamp(com.google.protobuf.util.Timestamps
+                                    .fromMillis(System.currentTimeMillis()))
+                            .build())
+                    .toList();
+        }
+
+        @Override
+        public void initialize(CollectorConfig config) {
+            // Noop
         }
 
         public int getObservationsSent() {

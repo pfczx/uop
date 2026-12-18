@@ -93,6 +93,31 @@ class ObservationServiceIntegrationTest extends AbstractPostgresIntegrationTest 
                 .setMetricType(MetricType.METRIC_TYPE_GAUGE)
                 .setUnit("bytes")
                 .build())
+            .addMetrics(MetricDescriptor.newBuilder()
+                .setName("double.metric")
+                .setValueType(ValueType.VALUE_TYPE_DOUBLE)
+                .setMetricType(MetricType.METRIC_TYPE_GAUGE)
+                .build())
+            .addMetrics(MetricDescriptor.newBuilder()
+                .setName("int.metric")
+                .setValueType(ValueType.VALUE_TYPE_INT64)
+                .setMetricType(MetricType.METRIC_TYPE_GAUGE)
+                .build())
+            .addMetrics(MetricDescriptor.newBuilder()
+                .setName("uint.metric")
+                .setValueType(ValueType.VALUE_TYPE_UINT64)
+                .setMetricType(MetricType.METRIC_TYPE_GAUGE)
+                .build())
+            .addMetrics(MetricDescriptor.newBuilder()
+                .setName("string.metric")
+                .setValueType(ValueType.VALUE_TYPE_STRING)
+                .setMetricType(MetricType.METRIC_TYPE_GAUGE)
+                .build())
+            .addMetrics(MetricDescriptor.newBuilder()
+                .setName("bool.metric")
+                .setValueType(ValueType.VALUE_TYPE_BOOL)
+                .setMetricType(MetricType.METRIC_TYPE_GAUGE)
+                .build())
             .build();
         
         monitor = monitorRepository.save(new Monitor(workspace, descriptor));
@@ -269,7 +294,7 @@ class ObservationServiceIntegrationTest extends AbstractPostgresIntegrationTest 
         void saveBatch_maxSize_works() {
             String batchId = UUID.randomUUID().toString();
             List<Observation> observations = IntStream.range(0, 1000)
-                .mapToObj(i -> createObservation("metric." + i, i))
+                .mapToObj(i -> createObservation("cpu.usage", i * 1.0))
                 .collect(Collectors.toList());
 
             ObservationService.BatchSaveResult result = observationService.saveBatch(monitor.getId(), batchId, observations);
@@ -441,7 +466,7 @@ class ObservationServiceIntegrationTest extends AbstractPostgresIntegrationTest 
                     for (int b = 0; b < batchesPerThread; b++) {
                         String batchId = UUID.randomUUID().toString();
                         List<Observation> observations = List.of(
-                            createObservation("cpu.usage", threadNum * 100 + b)
+                            createObservation("cpu.usage", (double)(threadNum * 100 + b))
                         );
                         observationService.saveBatch(monitor.getId(), batchId, observations);
                     }

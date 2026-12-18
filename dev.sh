@@ -45,14 +45,14 @@ done
 
 echo "[5/5] Building backend + agent..."
 ./mvnw -q -pl uop-backend -am compile -DskipTests
-./mvnw -q -pl uop-agent -am package -DskipTests
+./mvnw -q -pl uop-agent-sdk -am package -DskipTests -Pstandalone
 
-# Locate the freshly built agent fat jar (skip the shaded "original-*.jar").
+# Locate the freshly built agent fat jar (standalone classifier).
 AGENT_JAR=""
-for f in uop-agent/target/uop-agent-*.jar; do
+for f in uop-agent-sdk/target/uop-agent-sdk-*-standalone.jar; do
   [ -f "$f" ] || continue
-  case "$f" in *original*) continue ;; esac
   AGENT_JAR="$(pwd)/$f"
+  break
 done
 
 if [ -z "$AGENT_JAR" ]; then

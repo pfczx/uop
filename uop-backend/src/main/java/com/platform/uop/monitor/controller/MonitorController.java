@@ -1,30 +1,36 @@
 package com.platform.uop.monitor.controller;
 
+import com.platform.uop.collector.CollectorRegistryService;
+import com.platform.uop.collector.model.CollectorDefinition;
 import com.platform.uop.monitor.dto.CreateMonitorRequest;
+import com.platform.uop.monitor.dto.MonitorDescriptorStatus;
 import com.platform.uop.monitor.dto.MonitorResponse;
 import com.platform.uop.monitor.dto.UpdateMonitorRequest;
+import com.platform.uop.monitor.service.DescriptorBuilder;
 import com.platform.uop.monitor.service.MonitorService;
+import com.platform.uop.proto.v1.MonitorDescriptor;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/workspaces/{workspaceId}/monitors")
+@RequestMapping("/api/v1/workspaces/{workspaceId}/monitors")
 @RequiredArgsConstructor
 public class MonitorController {
 
   private final MonitorService monitorService;
+  private final CollectorRegistryService registry;
+  private final DescriptorBuilder descriptorBuilder;
+
+  @GetMapping("/collectors/registry")
+  public List<CollectorDefinition> getRegistry() {
+    return registry.getAll();
+  }
 
   @PostMapping
   @PreAuthorize("@workspaceSecurity.canManageMembers(#workspaceId, authentication)")
@@ -32,8 +38,13 @@ public class MonitorController {
       @PathVariable UUID workspaceId,
       @Valid @RequestBody CreateMonitorRequest request) {
 
+    MonitorDescriptor descriptor = descriptorBuilder.buildDescriptor(
+        request.name(), 
+        UUID.randomUUID().toString(), 
+        request.enabledCollectors());
+
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(monitorService.create(request, workspaceId));
+        .body(monitorService.create(descriptor, workspaceId));
   }
 
   @PutMapping("/{monitorId}")
@@ -86,5 +97,15 @@ public class MonitorController {
 
     return ResponseEntity.ok(
         monitorService.generateInstallationCommand(workspaceId, monitorId));
+  }
+
+  @GetMapping("/{id}/descriptor")
+  public MonitorDescriptor getDescriptor(@PathVariable UUID id) {
+    return monitorService.getDescriptor(id);
+  }
+
+  @GetMapping("/{id}/status")
+  public MonitorDescriptorStatus getStatus(@PathVariable UUID id) {
+    return monitorService.getDescriptorStatus(id);
   }
 }

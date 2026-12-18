@@ -14,6 +14,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test-annotation-processor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build & test uop-annotation-processor
+        run: ./mvnw -T 1C -B -pl uop-annotation-processor -am verify
+
   test-sdk:
     runs-on: ubuntu-latest
     steps:
@@ -31,40 +43,6 @@ jobs:
           path: "**/target/jacoco.exec"
           if-no-files-found: ignore
 
-  test-collectors:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
-      - name: Build & test uop-agent-collectors
-        run: ./mvnw -T 1C -B -pl uop-agent-collectors -am verify
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jacoco-collectors
-          path: "**/target/jacoco.exec"
-          if-no-files-found: ignore
-
-  test-agent:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
-      - name: Build & test uop-agent
-        run: ./mvnw -T 1C -B -pl uop-agent -am verify
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jacoco-agent
-          path: "**/target/jacoco.exec"
-          if-no-files-found: ignore
-
   test-backend:
     runs-on: ubuntu-latest
     steps:
@@ -74,7 +52,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Build & test uop-backend
+      - name: Build & test uop-backend (unit tests)
         run: ./mvnw -T 1C -B -pl uop-backend -am verify -DexcludedGroups=e2e
       - uses: actions/upload-artifact@v4
         with:
@@ -84,6 +62,19 @@ jobs:
 
   test-e2e:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: uop
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d uop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -93,6 +84,10 @@ jobs:
           cache: maven
       - name: Build & test uop-backend e2e
         run: ./mvnw -T 1C -B -pl uop-backend -am verify -Dgroups=e2e
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/uop
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: postgres
       - uses: actions/upload-artifact@v4
         with:
           name: jacoco-e2e
@@ -100,7 +95,7 @@ jobs:
           if-no-files-found: ignore
 
   coverage:
-    needs: [test-sdk, test-collectors, test-agent, test-backend, test-e2e]
+    needs: [test-annotation-processor, test-sdk, test-backend, test-e2e]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

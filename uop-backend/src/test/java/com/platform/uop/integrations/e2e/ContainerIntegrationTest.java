@@ -46,6 +46,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -177,17 +178,17 @@ class ContainerIntegrationTest {
         assertThat(monitor).isNotNull();
         assertThat(monitor.getDescriptor().getMetricsCount()).isGreaterThan(0);
         
-        boolean hasCpuMetric = false;
+        boolean hasDiskMetric = false;
         for (int i = 0; i < monitor.getDescriptor().getMetricsCount(); i++) {
-            if ("cpu.usage".equals(monitor.getDescriptor().getMetrics(i).getName())) {
-                hasCpuMetric = true;
+            if ("disk.usage_percent".equals(monitor.getDescriptor().getMetrics(i).getName())) {
+                hasDiskMetric = true;
                 assertThat(monitor.getDescriptor().getMetrics(i).getValueType()).isEqualTo(ValueType.VALUE_TYPE_DOUBLE);
                 assertThat(monitor.getDescriptor().getMetrics(i).getMetricType()).isEqualTo(MetricType.METRIC_TYPE_GAUGE);
                 assertThat(monitor.getDescriptor().getMetrics(i).getUnit()).isEqualTo("percent");
                 break;
             }
         }
-        assertThat(hasCpuMetric).isTrue();
+        assertThat(hasDiskMetric).isTrue();
     }
 
     @Test
@@ -318,15 +319,14 @@ class ContainerIntegrationTest {
             .setVersion("1.0")
             .setActive(true)
             .addMetrics(MetricDescriptor.newBuilder()
-                .setName("cpu.usage")
+                .setName("disk.usage_percent")
                 .setValueType(ValueType.VALUE_TYPE_DOUBLE)
                 .setMetricType(MetricType.METRIC_TYPE_GAUGE)
                 .setUnit("percent")
                 .build())
             .build();
         
-        CreateMonitorRequest request = new CreateMonitorRequest(descriptor);
-        MonitorResponse response = monitorService.create(request, UUID.fromString(workspaceId));
+        MonitorResponse response = monitorService.create(descriptor, UUID.fromString(workspaceId));
         return response.id();
     }
 

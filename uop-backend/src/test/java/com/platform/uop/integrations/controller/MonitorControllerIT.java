@@ -155,23 +155,22 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
         .build();
   }
 
-  private static String createRequestJson(boolean active) {
-    return "{\"descriptor\":{\"id\":\"desc-new\",\"name\":\"New Monitor\","
-        + "\"description\":\"A new monitor\",\"version\":\"1.0\",\"active\":" + active + "}}";
+  private static String createRequestJson() {
+    return "{\"name\":\"New Monitor\",\"enabledCollectors\":[\"disk\"]}";
   }
 
-  private static String updateRequestJson(boolean active) {
+  private static String updateRequestJson() {
     return "{\"descriptor\":{\"id\":\"desc-1\",\"name\":\"Test Monitor\","
-        + "\"description\":\"Updated monitor\",\"version\":\"1.0\",\"active\":" + active + "}}";
+        + "\"description\":\"Updated monitor\",\"version\":\"1.0\",\"active\":false}}";
   }
 
   @Test
   @DisplayName("Should create monitor as workspace member")
   void createMonitor_Success() throws Exception {
-    mockMvc.perform(post("/api/workspaces/{workspaceId}/monitors", workspaceId)
+    mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/monitors", workspaceId)
             .session(ownerSession)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(createRequestJson(false)))
+            .content(createRequestJson()))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.id").exists())
         .andExpect(jsonPath("$.workspaceId").value(workspaceId.toString()));
@@ -180,10 +179,10 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("Should reject create monitor without authentication")
   void createMonitor_Unauthenticated_Rejected() throws Exception {
-    mockMvc.perform(post("/api/workspaces/{workspaceId}/monitors", workspaceId)
+    mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/monitors", workspaceId)
             .session(unauthenticatedSession)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(createRequestJson(false)))
+            .content(createRequestJson()))
         .andExpect(status().isUnauthorized());
   }
 
@@ -192,10 +191,10 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
   void createMonitor_NonMember_Rejected() throws Exception {
     Workspace otherWs = workspaceRepository.save(new Workspace("Other Workspace", "desc"));
 
-    mockMvc.perform(post("/api/workspaces/{workspaceId}/monitors", otherWs.getId())
+    mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/monitors", otherWs.getId())
             .session(memberSession)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(createRequestJson(false)))
+            .content(createRequestJson()))
         .andExpect(status().isForbidden());
   }
 
@@ -204,10 +203,10 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
   void updateMonitor_NonMember_Rejected() throws Exception {
     Workspace otherWs = workspaceRepository.save(new Workspace("Other Workspace", "desc"));
 
-    mockMvc.perform(put("/api/workspaces/{workspaceId}/monitors/{monitorId}", otherWs.getId(), monitorId)
+    mockMvc.perform(put("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}", otherWs.getId(), monitorId)
             .session(memberSession)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(updateRequestJson(false)))
+            .content(updateRequestJson()))
         .andExpect(status().isForbidden());
   }
 
@@ -218,7 +217,7 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
         workspaceRepository.findById(workspaceId).orElseThrow(),
         descriptor("desc-remove", true))).getId();
 
-    mockMvc.perform(delete("/api/workspaces/{workspaceId}/monitors/{monitorId}", workspaceId, newMonitorId)
+    mockMvc.perform(delete("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}", workspaceId, newMonitorId)
             .session(ownerSession))
         .andExpect(status().isNoContent());
 
@@ -232,7 +231,7 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
         workspaceRepository.findById(workspaceId).orElseThrow(),
         descriptor("desc-remove-admin", true))).getId();
 
-    mockMvc.perform(delete("/api/workspaces/{workspaceId}/monitors/{monitorId}", workspaceId, newMonitorId)
+    mockMvc.perform(delete("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}", workspaceId, newMonitorId)
             .session(adminSession))
         .andExpect(status().isNoContent());
 
@@ -242,7 +241,7 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("Should reject remove monitor as non-member")
   void removeMonitor_NonMember_Rejected() throws Exception {
-    mockMvc.perform(delete("/api/workspaces/{workspaceId}/monitors/{monitorId}", workspaceId, monitorId)
+    mockMvc.perform(delete("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}", workspaceId, monitorId)
             .session(memberSession))
         .andExpect(status().isForbidden());
   }
@@ -254,7 +253,7 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
         workspaceRepository.findById(workspaceId).orElseThrow(),
         descriptor("desc-activate", false))).getId();
 
-    mockMvc.perform(patch("/api/workspaces/{workspaceId}/monitors/{monitorId}/active", workspaceId, inactiveMonitorId)
+    mockMvc.perform(patch("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}/active", workspaceId, inactiveMonitorId)
             .session(ownerSession))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.description").value("A test monitor"));
@@ -263,7 +262,7 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("Should deactivate monitor")
   void deactivateMonitor_Success() throws Exception {
-    mockMvc.perform(patch("/api/workspaces/{workspaceId}/monitors/{monitorId}/inactive", workspaceId, monitorId)
+    mockMvc.perform(patch("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}/inactive", workspaceId, monitorId)
             .session(ownerSession))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.description").value("A test monitor"));
@@ -274,11 +273,11 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
   void activateMonitor_NotFound_Rejected() throws Exception {
     UUID nonExistentId = UUID.randomUUID();
 
-    mockMvc.perform(patch("/api/workspaces/{workspaceId}/monitors/{monitorId}/active", workspaceId, nonExistentId)
+    mockMvc.perform(patch("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}/active", workspaceId, nonExistentId)
             .session(ownerSession))
         .andExpect(status().isNotFound());
 
-    mockMvc.perform(patch("/api/workspaces/{workspaceId}/monitors/{monitorId}/inactive", workspaceId, nonExistentId)
+    mockMvc.perform(patch("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}/inactive", workspaceId, nonExistentId)
             .session(ownerSession))
         .andExpect(status().isNotFound());
   }
@@ -286,7 +285,7 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("Should return install command")
   void getInstallCommand_Success() throws Exception {
-    mockMvc.perform(post("/api/workspaces/{workspaceId}/monitors/{monitorId}/installation-command", workspaceId, monitorId)
+    mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}/installation-command", workspaceId, monitorId)
             .session(ownerSession))
         .andExpect(status().isOk())
         .andExpect(result -> {
@@ -298,7 +297,7 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("Should reject install command without authentication")
   void installCommand_Unauthenticated_Rejected() throws Exception {
-    mockMvc.perform(post("/api/workspaces/{workspaceId}/monitors/{monitorId}/installation-command", workspaceId, monitorId)
+    mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/monitors/{monitorId}/installation-command", workspaceId, monitorId)
             .session(unauthenticatedSession))
         .andExpect(status().isUnauthorized());
   }

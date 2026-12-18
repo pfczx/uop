@@ -21,10 +21,9 @@
 
     <modules>
         <module>uop-proto</module>
-        <module>uop-backend</module>
+        <module>uop-annotation-processor</module>
         <module>uop-agent-sdk</module>
-        <module>uop-agent-collectors</module>
-        <module>uop-agent</module>
+        <module>uop-backend</module>
     </modules>
 
     <properties>
@@ -35,6 +34,7 @@
         <jacoco-console-reporter.version>1.3.2</jacoco-console-reporter.version>
         <spotless.version>3.10.4</spotless.version>
         <palantir-java-format.version>2.102.0</palantir-java-format.version>
+        <logback.version>1.5.38</logback.version>
     </properties>
 
     <build>

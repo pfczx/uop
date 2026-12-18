@@ -34,7 +34,6 @@
             <groupId>com.platform.uop</groupId>
             <artifactId>uop-agent-sdk</artifactId>
             <version>${project.version}</version>
-            <scope>test</scope>
         </dependency>
 
         <dependency>
@@ -168,7 +167,7 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
-          </dependency>
+        </dependency>
 
       </dependencies>
 
@@ -249,34 +248,62 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.6</version>
                 <configuration>
-                    <!-- Main run: reuse one JVM so the shared Testcontainers Postgres
-                         (see AbstractPostgresIntegrationTest) is booted/migrated once
-                         and the Spring context is cached across the DB test classes. -->
+                    <!-- Unit tests only - reuse one JVM for speed -->
                     <forkCount>1</forkCount>
                     <reuseForks>true</reuseForks>
-                    <!-- The heavy real-agent E2E tests and the transactional
-                         E2E DB test run in a separate forked execution below so
-                         they cannot interfere with the shared JVM/container. -->
                     <excludes>
-                        <exclude>**/RealAgent*E2ETest.java</exclude>
-                        <exclude>**/E2EAgentPlatformDbTest.java</exclude>
+                        <exclude>**/*IntegrationTest.java</exclude>
+                        <exclude>**/*ContractTest.java</exclude>
+                        <exclude>**/*E2ETest.java</exclude>
+                        <exclude>**/FlywayMigrationTest.java</exclude>
+                        <exclude>**/AgentGrpcIntegrationTest.java</exclude>
+                        <exclude>**/AgentServiceContractTest.java</exclude>
+                        <exclude>**/ObservationServiceIntegrationTest.java</exclude>
+                        <exclude>**/ComprehensiveRestApiIntegrationTest.java</exclude>
+                        <exclude>**/WorkspaceControllerContractTest.java</exclude>
+                        <exclude>**/RestApiContractTest.java</exclude>
+                        <exclude>**/ProtobufSerializationTest.java</exclude>
+                        <exclude>**/FlywayMigrationTest.java</exclude>
+                        <exclude>**/*IT.java</exclude>
                     </excludes>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>3.5.6</version>
+                <configuration>
+                    <!-- Integration tests - fresh JVM per test class, no context reuse -->
+                    <forkCount>1</forkCount>
+                    <reuseForks>false</reuseForks>
+                    <includes>
+                        <include>**/*IntegrationTest.java</include>
+                        <include>**/*ContractTest.java</include>
+                        <include>**/*E2ETest.java</include>
+                        <include>**/FlywayMigrationTest.java</include>
+                        <include>**/AgentGrpcIntegrationTest.java</include>
+                        <include>**/AgentServiceContractTest.java</include>
+                        <include>**/ObservationServiceIntegrationTest.java</include>
+                        <include>**/ComprehensiveRestApiIntegrationTest.java</include>
+                        <include>**/WorkspaceControllerContractTest.java</include>
+                        <include>**/RestApiContractTest.java</include>
+                        <include>**/ProtobufSerializationTest.java</include>
+                        <include>**/FlywayMigrationTest.java</include>
+                        <include>**/ContainerIntegrationTest.java</include>
+                        <include>**/MonitorControllerIT.java</include>
+                        <include>**/E2EAgentPlatformDbTest.java</include>
+                        <include>**/RealAgent*E2ETest.java</include>
+                        <include>**/*IT.java</include>
+                    </includes>
                 </configuration>
                 <executions>
                     <execution>
-                        <id>real-agent-e2e</id>
+                        <id>integration-tests</id>
                         <goals>
-                            <goal>test</goal>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
                         </goals>
-                        <configuration>
-                            <reuseForks>false</reuseForks>
-                            <forkCount>1</forkCount>
-                            <includes>
-                                <include>**/RealAgent*E2ETest.java</include>
-                                <include>**/E2EAgentPlatformDbTest.java</include>
-                            </includes>
-                            <excludes combine.self="override"/>
-                        </configuration>
                     </execution>
                 </executions>
             </plugin>
@@ -297,24 +324,11 @@
 
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.5.6</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>integration-test</goal>
-                            <goal>verify</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
                     <parameters>true</parameters>
                     <forceJavacCompilerUse>true</forceJavacCompilerUse>
+                    <enablePreview>true</enablePreview>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>
@@ -322,6 +336,9 @@
                             <version>1.18.46</version>
                         </path>
                     </annotationProcessorPaths>
+                    <compilerArgs>
+                        <arg>--enable-preview</arg>
+                    </compilerArgs>
                 </configuration>
             </plugin>
 

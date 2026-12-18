@@ -105,13 +105,12 @@ class MonitorServiceTest {
       UUID monitorId = UUID.randomUUID();
       Workspace workspace = workspace(workspaceId);
       MonitorDescriptor descriptor = descriptor(false);
-      CreateMonitorRequest request = new CreateMonitorRequest(descriptor);
       Monitor saved = monitor(monitorId, workspace, false);
 
       when(workspaceRepository.findById(workspaceId)).thenReturn(Optional.of(workspace));
       when(monitorRepository.save(any(Monitor.class))).thenReturn(saved);
 
-      MonitorResponse response = monitorService.create(request, workspaceId);
+      MonitorResponse response = monitorService.create(descriptor, workspaceId);
 
       assertThat(response.id()).isEqualTo(monitorId);
       assertThat(response.workspaceId()).isEqualTo(workspaceId);
@@ -125,11 +124,11 @@ class MonitorServiceTest {
     @DisplayName("Should throw NOT_FOUND when workspace does not exist")
     void create_WorkspaceNotFound_Throws() {
       UUID workspaceId = UUID.randomUUID();
-      CreateMonitorRequest request = new CreateMonitorRequest(descriptor(false));
+      MonitorDescriptor descriptor = descriptor(false);
 
       when(workspaceRepository.findById(workspaceId)).thenReturn(Optional.empty());
 
-      assertThatThrownBy(() -> monitorService.create(request, workspaceId))
+      assertThatThrownBy(() -> monitorService.create(descriptor, workspaceId))
           .isInstanceOf(ResponseStatusException.class)
           .hasMessageContaining("Workspace not found");
 
@@ -396,30 +395,27 @@ class MonitorServiceTest {
     @Test
     @DisplayName("Should return monitor descriptor")
     void getDescriptor_Success() {
-      UUID workspaceId = UUID.randomUUID();
       UUID monitorId = UUID.randomUUID();
+      UUID workspaceId = UUID.randomUUID();
       Workspace workspace = workspace(workspaceId);
       Monitor monitor = monitor(monitorId, workspace, false);
 
-      when(monitorRepository.findByIdAndWorkspaceId(monitorId, workspaceId))
-          .thenReturn(Optional.of(monitor));
+      when(monitorRepository.findById(monitorId)).thenReturn(Optional.of(monitor));
 
-      MonitorDescriptor descriptor = monitorService.getDescriptor(workspaceId, monitorId);
+      MonitorDescriptor descriptor = monitorService.getDescriptor(monitorId);
 
       assertThat(descriptor.getId()).isEqualTo("desc-1");
       assertThat(descriptor.getName()).isEqualTo("Test Monitor");
     }
 
     @Test
-    @DisplayName("Should throw NOT_FOUND when monitor does not exist in workspace")
+    @DisplayName("Should throw NOT_FOUND when monitor does not exist")
     void getDescriptor_MonitorNotFound_Throws() {
-      UUID workspaceId = UUID.randomUUID();
       UUID monitorId = UUID.randomUUID();
 
-      when(monitorRepository.findByIdAndWorkspaceId(monitorId, workspaceId))
-          .thenReturn(Optional.empty());
+      when(monitorRepository.findById(monitorId)).thenReturn(Optional.empty());
 
-      assertThatThrownBy(() -> monitorService.getDescriptor(workspaceId, monitorId))
+      assertThatThrownBy(() -> monitorService.getDescriptor(monitorId))
           .isInstanceOf(ResponseStatusException.class)
           .hasMessageContaining("Monitor not found");
     }

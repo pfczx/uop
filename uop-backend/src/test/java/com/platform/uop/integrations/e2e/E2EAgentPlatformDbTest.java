@@ -41,6 +41,7 @@ import org.awaitility.Awaitility;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -173,7 +174,7 @@ class E2EAgentPlatformDbTest extends AbstractPostgresIntegrationTest {
         String installCommand = given()
             .header("Cookie", adminSessionCookie)
             .when()
-            .post("/workspaces/" + workspaceId + "/monitors/" + monitorId + "/installation-command")
+            .post("/v1/workspaces/" + workspaceId + "/monitors/" + monitorId + "/installation-command")
             .then()
             .statusCode(200)
             .extract()
@@ -281,7 +282,7 @@ class E2EAgentPlatformDbTest extends AbstractPostgresIntegrationTest {
             .setVersion("1.0")
             .setActive(true)
             .addMetrics(MetricDescriptor.newBuilder()
-                .setName("cpu.usage")
+                .setName("disk.usage_percent")
                 .setValueType(ValueType.VALUE_TYPE_DOUBLE)
                 .setMetricType(MetricType.METRIC_TYPE_GAUGE)
                 .setUnit("percent")
@@ -295,8 +296,7 @@ class E2EAgentPlatformDbTest extends AbstractPostgresIntegrationTest {
         System.err.println("Protobuf test - parsed name: " + parsed.getName());
         System.err.println("Protobuf test - parsed description: " + parsed.getDescription());
         
-        CreateMonitorRequest request = new CreateMonitorRequest(descriptor);
-        MonitorResponse response = monitorService.create(request, UUID.fromString(workspaceId));
+        MonitorResponse response = monitorService.create(descriptor, UUID.fromString(workspaceId));
         return response.id().toString();
     }
 

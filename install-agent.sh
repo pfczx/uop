@@ -84,7 +84,7 @@ mkdir -p "$INSTALL_DIR" "$CONFIG_DIR" "/var/lib/uop-agent" "/var/log/uop-agent"
 chown -R "$AGENT_USER:$AGENT_USER" "/var/lib/uop-agent" "/var/log/uop-agent"
 
 # Download agent JAR
-JAR_NAME="uop-agent-${AGENT_VERSION}.jar"
+JAR_NAME="uop-agent-${AGENT_VERSION}-standalone.jar"
 JAR_URL="${DOWNLOAD_BASE}/${JAR_NAME}"
 JAR_PATH="${INSTALL_DIR}/${JAR_NAME}"
 
@@ -118,7 +118,7 @@ After=network.target
 Type=simple
 User=${AGENT_USER}
 Group=${AGENT_USER}
-ExecStart=${INSTALL_DIR}/uop-agent --platform ${PLATFORM_URL} ${REGISTRATION_TOKEN:+--token ${REGISTRATION_TOKEN}} --config ${CONFIG_DIR}/agent.yaml
+ExecStart=${INSTALL_DIR}/uop-agent-${AGENT_VERSION}-standalone.jar --platform ${PLATFORM_URL} ${REGISTRATION_TOKEN:+--token ${REGISTRATION_TOKEN}} --config ${CONFIG_DIR}/agent.yaml
 Restart=always
 RestartSec=10
 StandardOutput=journal

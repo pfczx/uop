@@ -9,14 +9,22 @@ import com.platform.uop.observation.entity.ObservationBatch;
 import com.platform.uop.observation.entity.ObservationEntity;
 import com.platform.uop.observation.repository.ObservationBatchRepository;
 import com.platform.uop.observation.repository.ObservationRepository;
+import com.platform.uop.proto.v1.MetricDescriptor;
+import com.platform.uop.proto.v1.MonitorDescriptor;
 import com.platform.uop.proto.v1.Observation;
+import com.platform.uop.proto.v1.Value;
+import com.platform.uop.proto.v1.ValueType;
 
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -34,6 +42,9 @@ public class ObservationService {
   private final ObservationBatchRepository batchReceiptRepository;
   private final MonitorRepository monitorRepository;
 
+  // Cache per monitor descriptor for validation
+  private final Map<String, DescriptorValidationCache> validationCache = new ConcurrentHashMap<>();
+
   public BatchSaveResult saveBatch(
       UUID monitorId,
       String batchId,
@@ -48,6 +59,14 @@ public class ObservationService {
     if (batchReceiptRepository.existsByMonitor_IdAndBatchId(
         monitorId, batchId)) {
       return new BatchSaveResult(true, 0);
+    }
+
+    // Get or build validation cache
+    DescriptorValidationCache cache = getOrBuildCache(monitor.getDescriptor());
+
+    // Validate each observation against descriptor
+    for (Observation obs : observations) {
+      validateObservation(obs, cache);
     }
 
     List<ObservationEntity> entities = observations.stream()
@@ -124,8 +143,73 @@ public class ObservationService {
     }
   }
 
+  private DescriptorValidationCache getOrBuildCache(MonitorDescriptor descriptor) {
+    return validationCache.computeIfAbsent(descriptor.getId(), id -> buildCache(descriptor));
+  }
+
+  private DescriptorValidationCache buildCache(MonitorDescriptor descriptor) {
+    Map<String, Set<String>> demandedContext = descriptor.getEntriesList().stream()
+        .filter(e -> e.getKey().startsWith("metric.") && e.getKey().endsWith(".demanded_context"))
+        .collect(Collectors.toMap(
+            e -> e.getKey().substring(7, e.getKey().length() - 18),  // extract metric name
+            e -> Set.of(e.getValue().getStringValue().split(","))
+        ));
+
+    Map<String, ValueType> metricTypes = descriptor.getMetricsList().stream()
+        .collect(Collectors.toMap(MetricDescriptor::getName, MetricDescriptor::getValueType));
+
+    return new DescriptorValidationCache(demandedContext, metricTypes);
+  }
+
+  private void validateObservation(Observation obs, DescriptorValidationCache cache) {
+    String metric = obs.getMetric();
+
+    // 1. Metric must exist in descriptor
+    if (!cache.metricTypes().containsKey(metric)) {
+      throw new ResponseStatusException(BAD_REQUEST, 
+          "Metric '" + metric + "' not defined in monitor descriptor");
+    }
+
+        // 2. Check demanded context keys
+        Set<String> required = cache.demandedContext().get(metric);
+        if (required != null) {
+            for (String key : required) {
+                boolean hasKey = obs.getContext().getEntriesList().stream()
+                    .anyMatch(e -> e.getKey().equals(key) && !e.getValue().isBlank());
+                if (!hasKey) {
+                    throw new ResponseStatusException(BAD_REQUEST,
+                        "Observation for metric '" + metric + "' missing required context: " + key);
+                }
+            }
+        }
+
+    // 3. Value type must match descriptor
+    ValueType expected = cache.metricTypes().get(metric);
+    Value.ValueCase actual = obs.getValue().getValueCase();
+    if (!valueTypeMatches(expected, actual)) {
+      throw new ResponseStatusException(BAD_REQUEST,
+          "Metric '" + metric + "' value type mismatch: expected " + expected + ", got " + actual);
+    }
+  }
+
+  private boolean valueTypeMatches(ValueType expected, Value.ValueCase actual) {
+    return switch (expected) {
+      case VALUE_TYPE_DOUBLE -> actual == Value.ValueCase.DOUBLE_VALUE;
+      case VALUE_TYPE_INT64 -> actual == Value.ValueCase.INT_VALUE;
+      case VALUE_TYPE_UINT64 -> actual == Value.ValueCase.UINT_VALUE;
+      case VALUE_TYPE_BOOL -> actual == Value.ValueCase.BOOL_VALUE;
+      case VALUE_TYPE_STRING -> actual == Value.ValueCase.STRING_VALUE;
+      default -> false;
+    };
+  }
+
   public record BatchSaveResult(
       boolean alreadyProcessed,
       int savedCount) {
   }
+
+  record DescriptorValidationCache(
+      Map<String, Set<String>> demandedContext,
+      Map<String, ValueType> metricTypes
+  ) {}
 }

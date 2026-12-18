@@ -119,17 +119,27 @@ class AgentSdkTest {
 
   static class NoopCollector implements Collector {
     @Override
-    public MetricDescriptor getDescriptor() {
-      return MetricDescriptor.newBuilder()
-          .setName("noop.metric")
-          .setValueType(com.platform.uop.proto.v1.ValueType.VALUE_TYPE_DOUBLE)
-          .setMetricType(com.platform.uop.proto.v1.MetricType.METRIC_TYPE_GAUGE)
-          .build();
+    public String collectorId() {
+      return "noop";
     }
 
     @Override
-    public java.util.List<Observation> collect() {
+    public List<MetricDescriptor> getDescriptors() {
+      return List.of(MetricDescriptor.newBuilder()
+          .setName("noop.metric")
+          .setValueType(com.platform.uop.proto.v1.ValueType.VALUE_TYPE_DOUBLE)
+          .setMetricType(com.platform.uop.proto.v1.MetricType.METRIC_TYPE_GAUGE)
+          .build());
+    }
+
+    @Override
+    public java.util.List<com.platform.uop.proto.v1.Observation> collect() {
       return List.of();
+    }
+
+    @Override
+    public void initialize(com.platform.uop.agent.sdk.CollectorConfig config) {
+      // Noop
     }
   }
 }

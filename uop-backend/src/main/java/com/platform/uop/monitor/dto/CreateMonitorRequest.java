@@ -1,13 +1,12 @@
 package com.platform.uop.monitor.dto;
 
-import com.platform.uop.proto.v1.MonitorDescriptor;
-
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import java.util.List;
+import java.util.UUID;
 
 public record CreateMonitorRequest(
-
-    @NotNull MonitorDescriptor descriptor
-
+    @NotBlank String name,
+    @NotNull List<String> enabledCollectors
 ) {
-
 }

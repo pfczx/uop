@@ -1,0 +1,1 @@
+alter table monitors add column if not exists descriptor_error text;

@@ -56,12 +56,17 @@ class ObservationServiceTest {
         
         Collector collector = new Collector() {
             @Override
-            public MetricDescriptor getDescriptor() {
-                return MetricDescriptor.newBuilder()
+            public String collectorId() {
+              return "test-collector";
+            }
+
+            @Override
+            public List<MetricDescriptor> getDescriptors() {
+                return List.of(MetricDescriptor.newBuilder()
                     .setName("test.metric")
                     .setValueType(ValueType.VALUE_TYPE_DOUBLE)
                     .setMetricType(MetricType.METRIC_TYPE_GAUGE)
-                    .build();
+                    .build());
             }
 
             @Override
@@ -70,6 +75,11 @@ class ObservationServiceTest {
                     .setMetric("test.metric")
                     .setValue(Value.newBuilder().setDoubleValue(42.0).build())
                     .build());
+            }
+
+            @Override
+            public void initialize(CollectorConfig config) {
+              // Noop
             }
         };
 
@@ -93,12 +103,17 @@ class ObservationServiceTest {
         
         Collector enabledCollector = new Collector() {
             @Override
-            public MetricDescriptor getDescriptor() {
-                return MetricDescriptor.newBuilder()
+            public String collectorId() {
+              return "enabled-collector";
+            }
+
+            @Override
+            public List<MetricDescriptor> getDescriptors() {
+                return List.of(MetricDescriptor.newBuilder()
                     .setName("test.metric")
                     .setValueType(ValueType.VALUE_TYPE_DOUBLE)
                     .setMetricType(MetricType.METRIC_TYPE_GAUGE)
-                    .build();
+                    .build());
             }
 
             @Override
@@ -108,16 +123,26 @@ class ObservationServiceTest {
                     .setValue(Value.newBuilder().setDoubleValue(1.0).build())
                     .build());
             }
+
+            @Override
+            public void initialize(CollectorConfig config) {
+              // Noop
+            }
         };
 
         Collector disabledCollector = new Collector() {
             @Override
-            public MetricDescriptor getDescriptor() {
-                return MetricDescriptor.newBuilder()
+            public String collectorId() {
+              return "disabled-collector";
+            }
+
+            @Override
+            public List<MetricDescriptor> getDescriptors() {
+                return List.of(MetricDescriptor.newBuilder()
                     .setName("disabled.metric")
                     .setValueType(ValueType.VALUE_TYPE_DOUBLE)
                     .setMetricType(MetricType.METRIC_TYPE_GAUGE)
-                    .build();
+                    .build());
             }
 
             @Override
@@ -126,6 +151,11 @@ class ObservationServiceTest {
                     .setMetric("disabled.metric")
                     .setValue(Value.newBuilder().setDoubleValue(2.0).build())
                     .build());
+            }
+
+            @Override
+            public void initialize(CollectorConfig config) {
+              // Noop
             }
         };
 
@@ -161,12 +191,17 @@ class ObservationServiceTest {
         
         Collector floodCollector = new Collector() {
             @Override
-            public MetricDescriptor getDescriptor() {
-                return MetricDescriptor.newBuilder()
+            public String collectorId() {
+              return "flood-collector";
+            }
+
+            @Override
+            public List<MetricDescriptor> getDescriptors() {
+                return List.of(MetricDescriptor.newBuilder()
                     .setName("test.metric")
                     .setValueType(ValueType.VALUE_TYPE_DOUBLE)
                     .setMetricType(MetricType.METRIC_TYPE_GAUGE)
-                    .build();
+                    .build());
             }
 
             @Override
@@ -175,6 +210,11 @@ class ObservationServiceTest {
                     Observation.newBuilder().setMetric("test.metric").setValue(Value.newBuilder().setDoubleValue(1.0).build()).build(),
                     Observation.newBuilder().setMetric("test.metric").setValue(Value.newBuilder().setDoubleValue(2.0).build()).build()
                 );
+            }
+
+            @Override
+            public void initialize(CollectorConfig config) {
+              // Noop
             }
         };
 

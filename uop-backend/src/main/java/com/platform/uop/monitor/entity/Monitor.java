@@ -21,8 +21,10 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
+@Setter
 @Entity
 @Table(name = "monitors", indexes = {
     @Index(name = "idx_monitors_workspace_id", columnList = "workspace_id")
@@ -41,6 +43,9 @@ public class Monitor {
   @Convert(converter = MonitorDescriptorConverter.class)
   @Column(name = "descriptor", nullable = false, columnDefinition = "bytea")
   private MonitorDescriptor descriptor;
+
+  @Column(name = "descriptor_error")
+  private String descriptorError;
 
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
@@ -74,6 +79,14 @@ public class Monitor {
     this.descriptor = descriptor.toBuilder()
         .setActive(false)
         .build();
+  }
+
+  public void setDescriptorError(String error) {
+    this.descriptorError = error;
+  }
+
+  public void clearDescriptorError() {
+    this.descriptorError = null;
   }
 
   @PrePersist

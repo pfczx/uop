@@ -12,6 +12,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.server.ResponseStatusException;
 
 import com.platform.uop.monitor.dto.CreateMonitorRequest;
+import com.platform.uop.monitor.dto.MonitorDescriptorStatus;
 import com.platform.uop.monitor.dto.MonitorResponse;
 import com.platform.uop.monitor.dto.RemoveMonitorRequest;
 import com.platform.uop.monitor.dto.SetActiveRequest;
@@ -54,12 +55,12 @@ public class MonitorService {
   }
 
   public MonitorResponse create(
-      CreateMonitorRequest request,
+      com.platform.uop.proto.v1.MonitorDescriptor descriptor,
       UUID workspaceId) {
 
     Workspace workspace = getWorkspace(workspaceId);
 
-    Monitor monitor = new Monitor(workspace, request.descriptor());
+    Monitor monitor = new Monitor(workspace, descriptor);
     monitor = monitorRepository.save(monitor);
 
     return MonitorResponse.from(monitor);
@@ -129,8 +130,25 @@ public class MonitorService {
         + "' --registration-token '" + registrationToken + "'";
   }
 
-  public MonitorDescriptor getDescriptor(UUID workspaceId, UUID monitorId) {
-    return getMonitor(workspaceId, monitorId).getDescriptor();
+  public MonitorDescriptor getDescriptor(UUID monitorId) {
+    return getMonitor(monitorId).getDescriptor();
+  }
+
+  private Monitor getMonitor(UUID monitorId) {
+    return monitorRepository.findById(monitorId)
+        .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Monitor not found"));
+  }
+
+  public MonitorDescriptorStatus getDescriptorStatus(UUID monitorId) {
+    Monitor monitor = monitorRepository.findById(monitorId)
+        .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Monitor not found"));
+    
+    return new MonitorDescriptorStatus(
+        monitor.getId(),
+        monitor.getDescriptor().getVersion(),
+        monitor.getDescriptorError() == null,
+        monitor.getDescriptorError()
+    );
   }
 
   private void synchronizeDescriptorAfterCommit(

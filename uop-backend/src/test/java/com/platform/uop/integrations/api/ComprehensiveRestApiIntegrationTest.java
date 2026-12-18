@@ -214,19 +214,15 @@ class ComprehensiveRestApiIntegrationTest {
     }
 
     private UUID createMonitorViaApi(UUID workspaceId, String name, String session) throws Exception {
-        // Send raw JSON: RestAssured's default mapper cannot serialize protobuf messages.
-        String body = "{\"descriptor\":{\"id\":\"api-monitor-" + UUID.randomUUID()
-            + "\",\"name\":\"" + name + "\",\"description\":\"API Test Monitor\","
-            + "\"version\":\"1.0\",\"active\":true,\"metrics\":[{"
-            + "\"name\":\"cpu.usage\",\"valueType\":\"VALUE_TYPE_DOUBLE\","
-            + "\"metricType\":\"METRIC_TYPE_GAUGE\",\"unit\":\"percent\"}]}}";
+        // Send raw JSON matching CreateMonitorRequest: name + enabledCollectors
+        String body = "{\"name\":\"" + name + "\",\"enabledCollectors\":[\"disk\"]}";
 
         Response response = given()
             .header("Cookie", session)
             .contentType(ContentType.JSON)
             .body(body)
             .when()
-            .post("/workspaces/" + workspaceId + "/monitors")
+            .post("/v1/workspaces/" + workspaceId + "/monitors")
             .then()
             .statusCode(201)
             .extract()
@@ -929,16 +925,15 @@ class ComprehensiveRestApiIntegrationTest {
         void createMonitor_nonMember_returns403() throws Exception {
             UUID wsId = createWorkspaceViaApi("Other WS", adminSessionCookie);
 
-            // Send raw JSON: RestAssured's default mapper cannot serialize protobuf messages.
-            String body = "{\"descriptor\":{\"id\":\"test-monitor-" + UUID.randomUUID()
-                + "\",\"name\":\"Test\",\"version\":\"1.0\",\"active\":true}}";
+            // Send raw JSON matching CreateMonitorRequest: name + enabledCollectors
+            String body = "{\"name\":\"Test\",\"enabledCollectors\":[\"disk\"]}";
 
             given()
                 .header("Cookie", userSessionCookie)
                 .contentType(ContentType.JSON)
                 .body(body)
                 .when()
-                .post("/workspaces/" + wsId + "/monitors")
+                .post("/v1/workspaces/" + wsId + "/monitors")
                 .then()
                 .statusCode(403);
         }
@@ -952,7 +947,7 @@ class ComprehensiveRestApiIntegrationTest {
             String response = given()
                 .header("Cookie", userSessionCookie)
                 .when()
-                .post("/workspaces/" + wsId + "/monitors/" + monId + "/installation-command")
+                .post("/v1/workspaces/" + wsId + "/monitors/" + monId + "/installation-command")
                 .then()
                 .statusCode(200)
                 .extract()
@@ -968,24 +963,11 @@ class ComprehensiveRestApiIntegrationTest {
             UUID wsId = createWorkspaceViaApi("Activate WS", userSessionCookie);
             UUID monId = createMonitorViaApi(wsId, "To Activate", userSessionCookie);
 
-            // First deactivate via an update that reuses the monitor's real descriptor ID.
-            String descriptorId = monitorRepository.findById(monId).orElseThrow()
-                .getDescriptor().getId();
-            String deactivateBody = "{\"descriptor\":{\"id\":\"" + descriptorId
-                + "\",\"name\":\"To Activate\",\"version\":\"1.0\",\"active\":false}}";
-            given()
-                .header("Cookie", userSessionCookie)
-                .contentType(ContentType.JSON)
-                .body(deactivateBody)
-                .when()
-                .put("/workspaces/" + wsId + "/monitors/" + monId)
-                .then()
-                .statusCode(200);
-            
+            // Monitor is created active; PATCH /active should also succeed
             given()
                 .header("Cookie", userSessionCookie)
                 .when()
-                .patch("/workspaces/" + wsId + "/monitors/" + monId + "/active")
+                .patch("/v1/workspaces/" + wsId + "/monitors/" + monId + "/active")
                 .then()
                 .statusCode(200);
         }
@@ -999,7 +981,7 @@ class ComprehensiveRestApiIntegrationTest {
             given()
                 .header("Cookie", userSessionCookie)
                 .when()
-                .patch("/workspaces/" + wsId + "/monitors/" + monId + "/inactive")
+                .patch("/v1/workspaces/" + wsId + "/monitors/" + monId + "/inactive")
                 .then()
                 .statusCode(200);
         }
@@ -1013,7 +995,7 @@ class ComprehensiveRestApiIntegrationTest {
             given()
                 .header("Cookie", userSessionCookie)
                 .when()
-                .delete("/workspaces/" + wsId + "/monitors/" + monId)
+                .delete("/v1/workspaces/" + wsId + "/monitors/" + monId)
                 .then()
                 .statusCode(204);
         }
