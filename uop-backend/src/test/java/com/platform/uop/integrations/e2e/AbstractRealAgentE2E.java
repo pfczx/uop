@@ -74,6 +74,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -124,6 +125,22 @@ public abstract class AbstractRealAgentE2E extends AbstractPostgresIntegrationTe
 
     protected String adminSessionCookie;
 
+    protected String registrationToken;
+
+    private static Path agentCredentialsPath;
+
+    private static Path agentCredentialsPath() {
+        if (agentCredentialsPath == null) {
+            try {
+                agentCredentialsPath = Files.createTempFile(
+                        Path.of(System.getProperty("user.home")), "uop-agent-e2e", ".credentials");
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        return agentCredentialsPath;
+    }
+
     @BeforeEach
     void setUpBase() throws IOException {
         RestAssured.port = port;
@@ -151,11 +168,15 @@ public abstract class AbstractRealAgentE2E extends AbstractPostgresIntegrationTe
     }
 
     protected AgentSdk newAgent(Collector collector) {
-        return AgentSdk.builder()
+        AgentSdk.Builder builder = AgentSdk.builder()
                 .platformHost("localhost")
                 .platformPort(grpcServer.getPort())
-                .collector(collector)
-                .build();
+                .credentialsPath(agentCredentialsPath())
+                .collector(collector);
+        if (registrationToken != null) {
+            builder.registrationToken(registrationToken);
+        }
+        return builder.build();
     }
 
     protected String createMonitorAndGetInstallCommand(String workspaceId) {
@@ -193,6 +214,7 @@ public abstract class AbstractRealAgentE2E extends AbstractPostgresIntegrationTe
                 .build();
 
         MonitorResponse response = monitorService.create(descriptor, UUID.fromString(workspaceId));
+        registrationToken = agentCredentialService.createRegistrationToken(response.id());
         return response.id();
     }
 

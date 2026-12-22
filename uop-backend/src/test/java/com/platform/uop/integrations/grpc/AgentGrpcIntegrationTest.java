@@ -117,6 +117,12 @@ class AgentGrpcIntegrationTest extends AbstractPostgresIntegrationTest {
                 .setMetricType(MetricType.METRIC_TYPE_GAUGE)
                 .setUnit("percent")
                 .build())
+            .addMetrics(MetricDescriptor.newBuilder()
+                .setName("memory.usage")
+                .setValueType(ValueType.VALUE_TYPE_INT64)
+                .setMetricType(MetricType.METRIC_TYPE_GAUGE)
+                .setUnit("bytes")
+                .build())
             .build();
         
         monitor = monitorRepository.save(new Monitor(workspace, descriptor));

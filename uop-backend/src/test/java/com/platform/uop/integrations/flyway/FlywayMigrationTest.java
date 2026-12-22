@@ -34,8 +34,8 @@ class FlywayMigrationTest extends AbstractPostgresIntegrationTest {
         // Either migrations ran now (migrationsExecuted > 0) or they already ran (migrationsExecuted == 0)
         // Either way, verify the schema is at the correct version by checking Flyway info
         MigrationInfo[] migrations = flyway.info().all();
-        assertThat(migrations).hasSize(6);
-        assertThat(migrations[migrations.length - 1].getVersion().toString()).isEqualTo("1.0.5");
+        assertThat(migrations).hasSize(7);
+        assertThat(migrations[migrations.length - 1].getVersion().toString()).isEqualTo("1.0.6");
     }
 
     @Test
@@ -191,7 +191,7 @@ class FlywayMigrationTest extends AbstractPostgresIntegrationTest {
         MigrationInfo[] migrations = flyway.info().all();
         
         String[] expectedVersions = {
-            "1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5"
+            "1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6"
         };
         
         assertThat(migrations).hasSize(expectedVersions.length);
@@ -214,8 +214,8 @@ class FlywayMigrationTest extends AbstractPostgresIntegrationTest {
     void baseline_thenMigrate_works() throws Exception {
         // Verify schema is at correct version
         MigrationInfo[] migrations = flyway.info().all();
-        assertThat(migrations).hasSize(6);
-        assertThat(migrations[migrations.length - 1].getVersion().toString()).isEqualTo("1.0.5");
+        assertThat(migrations).hasSize(7);
+        assertThat(migrations[migrations.length - 1].getVersion().toString()).isEqualTo("1.0.6");
         
         // Try to baseline - this will fail if migrations already applied
         // In that case, just verify the schema is at the correct version
@@ -226,7 +226,7 @@ class FlywayMigrationTest extends AbstractPostgresIntegrationTest {
         } catch (Exception e) {
             // Already has migrations - just verify schema is correct
             MigrationInfo[] migrationsAfter = flyway.info().all();
-            assertThat(migrationsAfter[migrationsAfter.length - 1].getVersion().toString()).isEqualTo("1.0.5");
+            assertThat(migrationsAfter[migrationsAfter.length - 1].getVersion().toString()).isEqualTo("1.0.6");
         }
     }
 }
