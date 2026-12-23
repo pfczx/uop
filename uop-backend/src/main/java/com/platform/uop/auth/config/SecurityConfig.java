@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -33,11 +35,13 @@ public class SecurityConfig {
   private boolean csrfEnabled;
 
   @Bean
-  public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+  public SecurityFilterChain securityFilterChain(HttpSecurity http, Environment env) throws Exception {
 
     if (!csrfEnabled) {
       http.csrf(csrf -> csrf.disable());
     }
+
+    boolean dev = env.acceptsProfiles(Profiles.of("dev"));
 
     http
         .formLogin(form -> form.disable())
@@ -45,19 +49,25 @@ public class SecurityConfig {
         .httpBasic(httpBasic -> httpBasic.disable())
         .exceptionHandling(exceptions -> exceptions
             .authenticationEntryPoint((request, response, authException) -> {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized");
+              response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized");
             }))
-        .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/api/setup/**").permitAll()
-            .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
-            .requestMatchers("/api/users").permitAll()
-            .requestMatchers("/api/dev/**").permitAll()
-            .requestMatchers("/playground.html", "/favicon.ico", "/css/**", "/js/**", "/images/**").permitAll()
-            .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
-            .requestMatchers("/actuator/**").permitAll()
-            .requestMatchers("/api/admin/**").hasRole("ADMIN")
-            .requestMatchers("/api/users/**").authenticated()
-            .anyRequest().authenticated())
+        .authorizeHttpRequests(auth -> {
+            auth.requestMatchers("/api/setup/**").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
+                .requestMatchers("/api/users").permitAll()
+                .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
+                .requestMatchers("/actuator/**").permitAll();
+            if (dev) {
+                auth.requestMatchers("/api/dev/**").permitAll()
+                    .requestMatchers("/playground.html", "/favicon.ico", "/css/**", "/js/**", "/images/**").permitAll()
+                    .requestMatchers("/ui/**").permitAll();
+            } else {
+                auth.requestMatchers("/playground.html").denyAll();
+            }
+            auth.requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/users/**").authenticated()
+                .anyRequest().authenticated();
+        })
         .addFilterAfter(userStatusFilter, UsernamePasswordAuthenticationFilter.class);
 
     return http.build();

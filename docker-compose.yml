@@ -1,5 +1,6 @@
-services:
+name: uop-prod
 
+services:
   postgres:
     image: postgres:17
     container_name: uop-postgres
@@ -10,7 +11,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 
     ports:
-      - "5432:5432"
+      - "5434:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -23,6 +24,7 @@ services:
       start_period: 15s
 
   backend:
+    image: uop-backend
     build:
       context: .
       dockerfile: ./uop-backend/Dockerfile
@@ -44,7 +46,7 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
 
     ports:
-      - "8080:8080"
+      - "8081:8080"
 
     restart: unless-stopped
 

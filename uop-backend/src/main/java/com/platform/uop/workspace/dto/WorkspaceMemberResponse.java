@@ -13,7 +13,7 @@ public record WorkspaceMemberResponse(
 
   public static WorkspaceMemberResponse from(WorkspaceMember member) {
     return new WorkspaceMemberResponse(
-        member.getId(),
+        member.getUser().getId(),
         member.getRole(),
         member.getCreatedAt());
 

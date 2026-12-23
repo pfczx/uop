@@ -1,26 +1,47 @@
-services:
+name: uop-dev
 
+services:
   postgres:
     image: postgres:17
     container_name: uop-dev-postgres
-
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-uop}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-
     ports:
       - "5433:5432"
-
     volumes:
       - uop-dev-postgres-data:/var/lib/postgresql/data
-
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-uop}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-uop}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  backend:
+    image: uop-dev-backend
+    build:
+      context: .
+      dockerfile: ./uop-backend/Dockerfile
+    container_name: uop-dev-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-uop}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      SPRING_PROFILES_ACTIVE: dev
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
 
 volumes:
   uop-dev-postgres-data:

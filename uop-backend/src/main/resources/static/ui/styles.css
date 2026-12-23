@@ -1,0 +1,32 @@
+:root {
+  --bg: #ffffff;
+  --text: #000000;
+  --border: #cccccc;
+}
+
+[data-theme="dark"] {
+  --bg: #111111;
+  --text: #eeeeee;
+  --border: #555555;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.sidebar {
+  border-bottom: 1px solid var(--border);
+  padding: 1em;
+}
+
+.sidebar a,
+.sidebar button {
+  display: block;
+  padding: 0.5em;
+  cursor: pointer;
+}
+
+main {
+  padding: 1em;
+}
