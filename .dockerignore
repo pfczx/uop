@@ -1,0 +1,26 @@
+# Version control
+.git
+.gitignore
+.gitattributes
+
+# CI metadata (not needed in the build context)
+.github
+
+# IDE files
+.idea
+.vscode
+.classpath
+.project
+.settings
+.factorypath
+
+# Environment / secrets
+.env
+.env.*
+
+# Build outputs
+target/
+**/target/
+
+# Logs
+*.log

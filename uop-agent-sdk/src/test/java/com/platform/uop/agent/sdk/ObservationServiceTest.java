@@ -230,4 +230,48 @@ class ObservationServiceTest {
         
         assertTrue(service.getQueueSize() <= 10);
     }
+
+    @Test
+    void restartAfterStop_recreatesScheduler() {
+        service = new ObservationService(pendingBatches, descriptor);
+        service.start(List.of(), descriptor);
+        service.stop();
+        // Starting again must recreate the scheduler; previously this threw
+        // RejectedExecutionException because the scheduler was shut down.
+        service.start(List.of(), descriptor);
+        assertTrue(service.isRunning());
+        service.stop();
+    }
+
+    @Test
+    void startWithCollectorWithoutDescriptors_doesNotThrow() {
+        service = new ObservationService(pendingBatches, descriptor);
+
+        Collector collectorWithoutDescriptors = new Collector() {
+            @Override
+            public String collectorId() {
+                return "no-descriptor-collector";
+            }
+
+            @Override
+            public List<MetricDescriptor> getDescriptors() {
+                return List.of();
+            }
+
+            @Override
+            public List<Observation> collect() {
+                return List.of();
+            }
+
+            @Override
+            public void initialize(CollectorConfig config) {
+                // Noop
+            }
+        };
+
+        service.start(List.of(collectorWithoutDescriptors), descriptor);
+
+        assertTrue(service.isRunning());
+        service.stop();
+    }
 }

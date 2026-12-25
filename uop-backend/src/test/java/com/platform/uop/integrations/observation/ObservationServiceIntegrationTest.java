@@ -427,15 +427,17 @@ class ObservationServiceIntegrationTest extends AbstractPostgresIntegrationTest 
         }
 
         @Test
-        @DisplayName("Empty observations list (0) is accepted")
-        void saveBatch_emptyObservations_accepted() {
+        @DisplayName("Empty observations list is rejected")
+        void saveBatch_emptyObservations_rejected() {
             String batchId = UUID.randomUUID().toString();
             List<Observation> observations = List.of();
 
-            ObservationService.BatchSaveResult result = observationService.saveBatch(monitor.getId(), batchId, observations);
+            assertThatThrownBy(() -> observationService.saveBatch(monitor.getId(), batchId, observations))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("between 1 and");
 
-            assertThat(result.alreadyProcessed()).isFalse();
-            assertThat(result.savedCount()).isEqualTo(0);
+            var page = observationService.findByMonitor(monitor.getId(), PageRequest.of(0, 100));
+            assertThat(page.getTotalElements()).isZero();
         }
 
         @Test

@@ -27,7 +27,6 @@ import com.platform.uop.admin.dto.ChangeRoleRequest;
 import com.platform.uop.admin.dto.LockUserRequest;
 import com.platform.uop.admin.dto.UnlockUserRequest;
 import com.platform.uop.auth.dto.LoginRequest;
-import com.platform.uop.users.dto.DeactivateAccountRequest;
 import com.platform.uop.users.entity.User;
 import com.platform.uop.users.enums.UserRole;
 import com.platform.uop.users.enums.UserStatus;
@@ -292,12 +291,8 @@ class AdminControllerIT extends AbstractPostgresIntegrationTest {
 
   @Test
   void shouldDeactivateUserSuccessfully() throws Exception {
-    DeactivateAccountRequest request = new DeactivateAccountRequest();
-
     mockMvc.perform(delete("/api/admin/users/{id}", userId)
-            .session(adminSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+            .session(adminSession))
         .andExpect(status().isNoContent());
 
     mockMvc.perform(get("/api/admin/users/{id}", userId)
@@ -320,24 +315,16 @@ class AdminControllerIT extends AbstractPostgresIntegrationTest {
         .build();
     UUID inactiveUserId = userRepository.save(inactiveUser).getId();
 
-    DeactivateAccountRequest request = new DeactivateAccountRequest();
-
     mockMvc.perform(delete("/api/admin/users/{id}", inactiveUserId)
-            .session(adminSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+            .session(adminSession))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.message").value("User with id " + inactiveUserId + " is already deactivated"));
   }
 
   @Test
   void shouldRejectDeactivateAdminUser() throws Exception {
-    DeactivateAccountRequest request = new DeactivateAccountRequest();
-
     mockMvc.perform(delete("/api/admin/users/{id}", adminId)
-            .session(adminSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+            .session(adminSession))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.message").value("Cannot modify admin user"));
   }
@@ -347,7 +334,6 @@ class AdminControllerIT extends AbstractPostgresIntegrationTest {
     LockUserRequest lockRequest = new LockUserRequest();
     UnlockUserRequest unlockRequest = new UnlockUserRequest();
     ChangeRoleRequest roleRequest = new ChangeRoleRequest(UserRole.ADMIN);
-    DeactivateAccountRequest deactRequest = new DeactivateAccountRequest();
 
     mockMvc.perform(patch("/api/admin/users/{id}/lock", anotherUserId)
             .session(userSession)
@@ -368,9 +354,7 @@ class AdminControllerIT extends AbstractPostgresIntegrationTest {
         .andExpect(status().isForbidden());
 
     mockMvc.perform(delete("/api/admin/users/{id}", anotherUserId)
-            .session(userSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(deactRequest)))
+            .session(userSession))
         .andExpect(status().isForbidden());
   }
 

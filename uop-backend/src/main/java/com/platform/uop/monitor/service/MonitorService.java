@@ -1,5 +1,6 @@
 package com.platform.uop.monitor.service;
 
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import java.util.UUID;
@@ -74,7 +75,15 @@ public class MonitorService {
     getWorkspace(workspaceId);
     Monitor monitor = getMonitor(workspaceId, monitorId);
 
-    monitor.updateDescriptor(request.descriptor());
+    MonitorDescriptor newDescriptor = request.descriptor();
+    if (newDescriptor == null
+        || newDescriptor.getId() == null
+        || !newDescriptor.getId().equals(monitor.getDescriptor().getId())) {
+      throw new ResponseStatusException(
+          CONFLICT, "Monitor descriptor ID cannot be changed");
+    }
+
+    monitor.updateDescriptor(newDescriptor);
     monitorRepository.save(monitor);
 
     synchronizeDescriptorAfterCommit(monitor.getId(),
@@ -130,19 +139,14 @@ public class MonitorService {
         + "' --registration-token '" + registrationToken + "'";
   }
 
-  public MonitorDescriptor getDescriptor(UUID monitorId) {
-    return getMonitor(monitorId).getDescriptor();
+  public MonitorDescriptor getDescriptor(UUID workspaceId, UUID monitorId) {
+    Monitor monitor = getMonitor(workspaceId, monitorId);
+    return monitor.getDescriptor();
   }
 
-  private Monitor getMonitor(UUID monitorId) {
-    return monitorRepository.findById(monitorId)
-        .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Monitor not found"));
-  }
+  public MonitorDescriptorStatus getDescriptorStatus(UUID workspaceId, UUID monitorId) {
+    Monitor monitor = getMonitor(workspaceId, monitorId);
 
-  public MonitorDescriptorStatus getDescriptorStatus(UUID monitorId) {
-    Monitor monitor = monitorRepository.findById(monitorId)
-        .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Monitor not found"));
-    
     return new MonitorDescriptorStatus(
         monitor.getId(),
         monitor.getDescriptor().getVersion(),

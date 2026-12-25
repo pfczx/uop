@@ -7,8 +7,6 @@ import com.platform.uop.setup.dto.SetupResponse;
 import com.platform.uop.users.dto.CreateUserRequest;
 import com.platform.uop.workspace.dto.AddWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.CreateWorkspaceRequest;
-import com.platform.uop.workspace.dto.FindWorkspaceMembersRequest;
-import com.platform.uop.workspace.dto.RemoveWorkspaceMemeberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceRequest;
 import com.platform.uop.workspace.dto.WorkspaceResponse;
@@ -519,8 +517,6 @@ class WorkspaceControllerContractTest extends AbstractPostgresIntegrationTest {
             createResult.getResponse().getContentAsString(), WorkspaceResponse.class);
 
         mockMvc.perform(get("/api/workspaces/" + created.id() + "/members")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new FindWorkspaceMembersRequest()))
                 .session(adminSession))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))));
@@ -606,13 +602,7 @@ class WorkspaceControllerContractTest extends AbstractPostgresIntegrationTest {
                 .session(adminSession))
             .andExpect(status().isCreated());
 
-        RemoveWorkspaceMemeberRequest removeRequest = new RemoveWorkspaceMemeberRequest(
-            memberEmail
-        );
-
-        mockMvc.perform(delete("/api/workspaces/" + created.id() + "/members")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(removeRequest))
+        mockMvc.perform(delete("/api/workspaces/" + created.id() + "/members/" + memberEmail)
                 .session(adminSession))
             .andExpect(status().isOk());
     }

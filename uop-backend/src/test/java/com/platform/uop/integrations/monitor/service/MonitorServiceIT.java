@@ -163,7 +163,7 @@ class MonitorServiceIT extends AbstractPostgresIntegrationTest {
         Workspace workspace = createWorkspace();
         Monitor monitor = createMonitor(workspace, false);
 
-        MonitorDescriptor descriptor = monitorService.getDescriptor(monitor.getId());
+        MonitorDescriptor descriptor = monitorService.getDescriptor(workspace.getId(), monitor.getId());
 
         assertThat(descriptor.getId()).isEqualTo("desc-1");
         assertThat(descriptor.getName()).isEqualTo("Test Monitor");
@@ -197,7 +197,7 @@ class MonitorServiceIT extends AbstractPostgresIntegrationTest {
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("Monitor not found");
 
-        assertThatThrownBy(() -> monitorService.getDescriptor(missing))
+        assertThatThrownBy(() -> monitorService.getDescriptor(workspaceId, missing))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("Monitor not found");
     }
@@ -205,9 +205,10 @@ class MonitorServiceIT extends AbstractPostgresIntegrationTest {
     @Test
     @DisplayName("Should throw HttpStatus NOT_FOUND for missing monitor")
     void missingMonitor_ReturnsNotFoundStatus() {
+        UUID workspaceId = UUID.randomUUID();
         UUID monitorId = UUID.randomUUID();
 
-        assertThatThrownBy(() -> monitorService.getDescriptor(monitorId))
+        assertThatThrownBy(() -> monitorService.getDescriptor(workspaceId, monitorId))
             .isInstanceOf(ResponseStatusException.class)
             .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND));

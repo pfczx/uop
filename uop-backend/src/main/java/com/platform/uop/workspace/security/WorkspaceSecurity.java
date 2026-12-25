@@ -63,26 +63,6 @@ public class WorkspaceSecurity {
                 workspaceId, userId, WorkspaceRole.OWNER);
   }
 
-  public boolean isMember(
-      UUID workspaceId,
-      Authentication authentication) {
-    UUID userId = getUserId(authentication);
-
-    return userId != null
-        && workspaceMemberRepository.existsByWorkspaceIdAndUserId(
-            workspaceId, userId);
-  }
-
-  public boolean isMember(
-      UUID workspaceId,
-      UserPrincipal principal) {
-    UUID userId = principal.getUser().getId();
-
-    return userId != null
-        && workspaceMemberRepository.existsByWorkspaceIdAndUserId(
-            workspaceId, userId);
-  }
-
   private UUID getUserId(Authentication authentication) {
     if (authentication == null
         || !authentication.isAuthenticated()

@@ -31,8 +31,6 @@ import com.platform.uop.users.enums.UserStatus;
 import com.platform.uop.users.repository.UserRepository;
 import com.platform.uop.workspace.dto.AddWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.CreateWorkspaceRequest;
-import com.platform.uop.workspace.dto.FindWorkspaceMembersRequest;
-import com.platform.uop.workspace.dto.RemoveWorkspaceMemeberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceRequest;
 import com.platform.uop.workspace.dto.WorkspaceMemberResponse;
@@ -322,8 +320,7 @@ class WorkspaceServiceTest {
 
       when(workspaceMemberRepository.findAllByWorkspaceId(workspaceId)).thenReturn(List.of(member1, member2));
 
-      List<WorkspaceMemberResponse> responses = workspaceService.findWorkspaceMembers(
-          new FindWorkspaceMembersRequest(), workspaceId);
+      List<WorkspaceMemberResponse> responses = workspaceService.findWorkspaceMembers(workspaceId);
 
       assertThat(responses).hasSize(2);
       assertThat(responses.get(0).role()).isEqualTo(WorkspaceRole.MEMBER);
@@ -337,8 +334,7 @@ class WorkspaceServiceTest {
 
       when(workspaceMemberRepository.findAllByWorkspaceId(workspaceId)).thenReturn(List.of());
 
-      List<WorkspaceMemberResponse> responses = workspaceService.findWorkspaceMembers(
-          new FindWorkspaceMembersRequest(), workspaceId);
+      List<WorkspaceMemberResponse> responses = workspaceService.findWorkspaceMembers(workspaceId);
 
       assertThat(responses).isEmpty();
     }
@@ -397,6 +393,25 @@ class WorkspaceServiceTest {
       assertThatThrownBy(() -> workspaceService.addMember(request, workspaceId))
           .isInstanceOf(ResponseStatusException.class)
           .hasMessageContaining("Workspace not found");
+    }
+
+    @Test
+    @DisplayName("Should throw CONFLICT when user is already a member of the workspace")
+    void addMember_Duplicate_Throws() {
+      UUID workspaceId = UUID.randomUUID();
+      AddWorkspaceMemberRequest request = new AddWorkspaceMemberRequest("member@example.com", WorkspaceRole.MEMBER);
+      Workspace workspace = workspace(workspaceId, "Workspace", "Desc");
+      User user = user(UUID.randomUUID(), UserRole.USER, UserStatus.ACTIVE);
+
+      when(workspaceRepository.findById(workspaceId)).thenReturn(Optional.of(workspace));
+      when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(user));
+      when(workspaceMemberRepository.existsByWorkspaceIdAndUserId(workspaceId, user.getId())).thenReturn(true);
+
+      assertThatThrownBy(() -> workspaceService.addMember(request, workspaceId))
+          .isInstanceOf(ResponseStatusException.class)
+          .hasMessageContaining("already a member");
+
+      verify(workspaceMemberRepository, never()).save(any());
     }
 
     @Test
@@ -476,15 +491,15 @@ class WorkspaceServiceTest {
     void removeMember_Success() {
       UUID workspaceId = UUID.randomUUID();
       UUID userId = UUID.randomUUID();
-      RemoveWorkspaceMemeberRequest request = new RemoveWorkspaceMemeberRequest("user@example.com");
+      String email = "user@example.com";
       Workspace workspace = workspace(workspaceId, "Workspace", "Desc");
       User user = user(userId, UserRole.USER, UserStatus.ACTIVE);
       WorkspaceMember member = member(UUID.randomUUID(), workspace, user, WorkspaceRole.MEMBER);
 
-      when(workspaceMemberRepository.findByWorkspaceIdAndUserEmail(workspaceId, request.email()))
+      when(workspaceMemberRepository.findByWorkspaceIdAndUserEmail(workspaceId, email))
           .thenReturn(Optional.of(member));
 
-      workspaceService.removeMember(request, workspaceId);
+      workspaceService.removeMember(workspaceId, email);
 
       verify(workspaceMemberRepository).delete(member);
     }
@@ -494,15 +509,15 @@ class WorkspaceServiceTest {
     void removeMember_Owner_Throws() {
       UUID workspaceId = UUID.randomUUID();
       UUID userId = UUID.randomUUID();
-      RemoveWorkspaceMemeberRequest request = new RemoveWorkspaceMemeberRequest("owner@example.com");
+      String email = "owner@example.com";
       Workspace workspace = workspace(workspaceId, "Workspace", "Desc");
       User user = user(userId, UserRole.USER, UserStatus.ACTIVE);
       WorkspaceMember owner = member(UUID.randomUUID(), workspace, user, WorkspaceRole.OWNER);
 
-      when(workspaceMemberRepository.findByWorkspaceIdAndUserEmail(workspaceId, request.email()))
+      when(workspaceMemberRepository.findByWorkspaceIdAndUserEmail(workspaceId, email))
           .thenReturn(Optional.of(owner));
 
-      assertThatThrownBy(() -> workspaceService.removeMember(request, workspaceId))
+      assertThatThrownBy(() -> workspaceService.removeMember(workspaceId, email))
           .isInstanceOf(ResponseStatusException.class)
           .hasMessageContaining("Cannot delete owner");
 
@@ -513,12 +528,12 @@ class WorkspaceServiceTest {
     @DisplayName("Should throw NOT_FOUND when member does not exist")
     void removeMember_NotFound_Throws() {
       UUID workspaceId = UUID.randomUUID();
-      RemoveWorkspaceMemeberRequest request = new RemoveWorkspaceMemeberRequest("user@example.com");
+      String email = "user@example.com";
 
-      when(workspaceMemberRepository.findByWorkspaceIdAndUserEmail(workspaceId, request.email()))
+      when(workspaceMemberRepository.findByWorkspaceIdAndUserEmail(workspaceId, email))
           .thenReturn(Optional.empty());
 
-      assertThatThrownBy(() -> workspaceService.removeMember(request, workspaceId))
+      assertThatThrownBy(() -> workspaceService.removeMember(workspaceId, email))
           .isInstanceOf(ResponseStatusException.class)
           .hasMessageContaining("User not found");
 

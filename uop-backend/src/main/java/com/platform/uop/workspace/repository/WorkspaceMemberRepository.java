@@ -22,10 +22,6 @@ public interface WorkspaceMemberRepository extends JpaRepository<WorkspaceMember
       UUID workspaceId,
       UUID userId);
 
-  void deleteByWorkspaceIdAndUserId(
-      UUID workspaceId,
-      UUID userId);
-
   boolean existsByWorkspaceIdAndUserIdAndRoleIn(
       UUID workspaceId,
       UUID userId,

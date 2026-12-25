@@ -12,7 +12,6 @@ import com.platform.uop.workspace.entity.Workspace;
 import com.platform.uop.workspace.repository.WorkspaceMemberRepository;
 import com.platform.uop.workspace.repository.WorkspaceRepository;
 import com.platform.uop.workspace.dto.AddWorkspaceMemberRequest;
-import com.platform.uop.workspace.dto.FindWorkspaceMembersRequest;
 import com.platform.uop.workspace.enums.WorkspaceRole;
 import com.platform.uop.users.dto.CreateUserRequest;
 import com.platform.uop.proto.v1.MetricDescriptor;
@@ -241,11 +240,8 @@ class ContainerIntegrationTest {
             .body("role", org.hamcrest.Matchers.equalTo("MEMBER"));
         
         // Verify member exists
-        FindWorkspaceMembersRequest findRequest = new FindWorkspaceMembersRequest();
         Response membersResponse = given()
             .header("Cookie", adminSessionCookie)
-            .contentType(ContentType.JSON)
-            .body(findRequest)
             .when()
             .get("/workspaces/" + workspaceId + "/members")
             .then()

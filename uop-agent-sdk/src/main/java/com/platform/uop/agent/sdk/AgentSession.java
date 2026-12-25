@@ -41,23 +41,23 @@ public class AgentSession {
   private final String registrationToken;
   private final List<Collector> collectors;
 
-  private StreamObserver<AgentMessage> outboundObserver;
+  private volatile StreamObserver<AgentMessage> outboundObserver;
 
   private final Map<UUID, ObservationBatch> pendingBatches = new ConcurrentHashMap<>();
 
-  private MonitorDescriptor descriptor;
+  private volatile MonitorDescriptor descriptor;
 
-  private ObservationService observationService;
+  private volatile ObservationService observationService;
 
   private volatile boolean running;
 
   private String agentVersion = "0.1.0";
 
-  private ScheduledExecutorService senderScheduler;
-  private ScheduledFuture<?> sendObservationsTask;
-  private ScheduledFuture<?> sendHeartbeatTask;
+  private volatile ScheduledExecutorService senderScheduler;
+  private volatile ScheduledFuture<?> sendObservationsTask;
+  private volatile ScheduledFuture<?> sendHeartbeatTask;
 
-  private long reconnectDelayMs = 1000;
+  private volatile long reconnectDelayMs = 1000;
   private static final long MAX_RECONNECT_DELAY_MS = 60_000;
 
   public AgentSession(
@@ -117,18 +117,23 @@ public class AgentSession {
     logger.info("AgentSession - reconnect triggered, delay={}ms", reconnectDelayMs);
     agentGrpc.disconnect();
 
-    try {
-      Thread.sleep(reconnectDelayMs);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      return;
-    }
-
-    reconnectDelayMs = Math.min(reconnectDelayMs * 2, MAX_RECONNECT_DELAY_MS);
-    long jitter = (long) (Math.random() * 1000);
-    reconnectDelayMs += jitter;
-
-    connect();
+    long delayMs = reconnectDelayMs;
+    Thread reconnectThread = new Thread(
+        () -> {
+          try {
+            Thread.sleep(delayMs);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+          }
+          reconnectDelayMs = Math.min(reconnectDelayMs * 2, MAX_RECONNECT_DELAY_MS);
+          long jitter = (long) (Math.random() * 1000);
+          reconnectDelayMs += jitter;
+          connect();
+        },
+        "agent-reconnect");
+    reconnectThread.setDaemon(true);
+    reconnectThread.start();
   }
 
   public void connect() {
@@ -142,7 +147,13 @@ public class AgentSession {
 
   public void send(AgentMessage message) {
     if (outboundObserver != null && running) {
-      outboundObserver.onNext(message);
+      try {
+        outboundObserver.onNext(message);
+      } catch (IllegalStateException e) {
+        // The gRPC call is cancelled/completed - drop the message instead of
+        // letting the failure kill scheduled sender tasks.
+        logger.debug("AgentSession - outbound observer is closed, dropping message", e);
+      }
     }
   }
 
@@ -196,12 +207,14 @@ public class AgentSession {
   }
 
   public void sendDescriptorApplied(String version, boolean success, String error) {
+    DescriptorApplied.Builder appliedBuilder = DescriptorApplied.newBuilder()
+        .setSuccess(success)
+        .setErrorMessage(error != null ? error : "");
+    if (version != null) {
+      appliedBuilder.setDescriptorVersion(version);
+    }
     send(AgentMessage.newBuilder()
-        .setDescriptorApplied(DescriptorApplied.newBuilder()
-            .setDescriptorVersion(version)
-            .setSuccess(success)
-            .setErrorMessage(error != null ? error : "")
-            .build())
+        .setDescriptorApplied(appliedBuilder.build())
         .build());
   }
 
@@ -214,8 +227,13 @@ public class AgentSession {
 
     this.credentialStore.save(credential);
     this.descriptor = message.getMonitorDescriptor();
+    if (this.descriptor == null || !message.hasMonitorDescriptor()) {
+      logger.error("AgentSession - Registration accepted without monitor_descriptor");
+      sendDescriptorApplied(null, false, "missing monitor_descriptor");
+      return;
+    }
     logger.info("AgentSession - Registered, monitorId={}, version={}",
-        descriptor.getId(), descriptor.getVersion());
+        this.descriptor.getId(), this.descriptor.getVersion());
 
     // 1. Validate all collectors
     List<String> allErrors = new ArrayList<>();
@@ -261,7 +279,12 @@ public class AgentSession {
 
   public void handleDescriptorUpdate(DescriptorUpdate message) {
     this.descriptor = message.getMonitorDescriptor();
-    logger.info("AgentSession - Descriptor updated to version={}", descriptor.getVersion());
+    if (this.descriptor == null || !message.hasMonitorDescriptor()) {
+      logger.error("AgentSession - Descriptor update without monitor_descriptor");
+      sendDescriptorApplied(null, false, "missing monitor_descriptor");
+      return;
+    }
+    logger.info("AgentSession - Descriptor updated to version={}", this.descriptor.getVersion());
 
     // 1. Validate all collectors
     List<String> allErrors = new ArrayList<>();

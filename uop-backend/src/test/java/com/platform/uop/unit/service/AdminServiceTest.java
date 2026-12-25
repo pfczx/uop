@@ -19,6 +19,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -31,10 +32,10 @@ import com.platform.uop.admin.dto.LockUserRequest;
 import com.platform.uop.admin.dto.UnlockUserRequest;
 import com.platform.uop.admin.exception.AdminUserNotFoundException;
 import com.platform.uop.admin.exception.CannotModifyAdminException;
+import com.platform.uop.admin.exception.UserAlreadyDeactivatedException;
 import com.platform.uop.admin.exception.UserAlreadyLockedException;
 import com.platform.uop.admin.exception.UserNotLockedException;
 import com.platform.uop.admin.service.AdminService;
-import com.platform.uop.users.dto.DeactivateAccountRequest;
 import com.platform.uop.users.entity.User;
 import com.platform.uop.users.enums.UserRole;
 import com.platform.uop.users.enums.UserStatus;
@@ -226,18 +227,16 @@ class AdminServiceTest {
       verify(userRepository, never()).save(any());
     }
 
-    // TODO: rethink locking inactive users
     @Test
-    @DisplayName("Should lock an INACTIVE user (no status guard: INACTIVE -> LOCKED)")
-    void lockUser_InactiveUser_Succeeds() {
+    @DisplayName("Should throw UserAlreadyDeactivatedException when target is INACTIVE (lock only allows ACTIVE)")
+    void lockUser_InactiveUser_Throws() {
       UUID id = UUID.randomUUID();
       User user = user(id, UserRole.USER, UserStatus.INACTIVE);
       when(userRepository.findById(id)).thenReturn(Optional.of(user));
-      when(userRepository.save(any(User.class))).thenAnswer(i -> persisted(i.getArgument(0)));
 
-      AdminUserResponse response = adminService.lockUser(id, new LockUserRequest("TOS"));
-
-      assertThat(response.status()).isEqualTo(UserStatus.LOCKED);
+      assertThatThrownBy(() -> adminService.lockUser(id, new LockUserRequest("TOS")))
+          .isInstanceOf(UserAlreadyDeactivatedException.class);
+      verify(userRepository, never()).save(any());
     }
   }
 
@@ -308,16 +307,29 @@ class AdminServiceTest {
   class ChangeRole {
 
     @Test
-    @DisplayName("Should change role of a non-admin user")
+    @DisplayName("Should not promote a USER to ADMIN")
+    void changeRole_PromoteToAdmin_Throws() {
+      UUID id = UUID.randomUUID();
+      User user = user(id, UserRole.USER, UserStatus.ACTIVE);
+      when(userRepository.findById(id)).thenReturn(Optional.of(user));
+
+      assertThatThrownBy(() -> adminService.changeRole(id, new ChangeRoleRequest(UserRole.ADMIN)))
+          .isInstanceOf(ResponseStatusException.class)
+          .hasMessageContaining("Cannot promote a user to admin");
+      verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should keep role of a non-admin user when re-asserted as USER")
     void changeRole_Success() {
       UUID id = UUID.randomUUID();
       User user = user(id, UserRole.USER, UserStatus.ACTIVE);
       when(userRepository.findById(id)).thenReturn(Optional.of(user));
       when(userRepository.save(any(User.class))).thenAnswer(i -> persisted(i.getArgument(0)));
 
-      AdminUserResponse response = adminService.changeRole(id, new ChangeRoleRequest(UserRole.ADMIN));
+      AdminUserResponse response = adminService.changeRole(id, new ChangeRoleRequest(UserRole.USER));
 
-      assertThat(response.role()).isEqualTo(UserRole.ADMIN);
+      assertThat(response.role()).isEqualTo(UserRole.USER);
     }
 
     @Test
@@ -365,7 +377,7 @@ class AdminServiceTest {
       when(userRepository.findById(id)).thenReturn(Optional.of(user));
       when(userRepository.save(any(User.class))).thenAnswer(i -> persisted(i.getArgument(0)));
 
-      adminService.deactivateAccount(id, new DeactivateAccountRequest());
+      adminService.deactivateAccount(id);
 
       verify(userRepository).save(any(User.class));
     }
@@ -376,7 +388,7 @@ class AdminServiceTest {
       UUID id = UUID.randomUUID();
       when(userRepository.findById(id)).thenReturn(Optional.empty());
 
-      assertThatThrownBy(() -> adminService.deactivateAccount(id, new DeactivateAccountRequest()))
+      assertThatThrownBy(() -> adminService.deactivateAccount(id))
           .isInstanceOf(AdminUserNotFoundException.class);
       verify(userRepository, never()).save(any());
     }
@@ -387,23 +399,21 @@ class AdminServiceTest {
       UUID id = UUID.randomUUID();
       when(userRepository.findById(id)).thenReturn(Optional.of(user(id, UserRole.ADMIN, UserStatus.ACTIVE)));
 
-      assertThatThrownBy(() -> adminService.deactivateAccount(id, new DeactivateAccountRequest()))
+      assertThatThrownBy(() -> adminService.deactivateAccount(id))
           .isInstanceOf(CannotModifyAdminException.class);
       verify(userRepository, never()).save(any());
     }
 
-    // TODO: rethink deactivating locked users
     @Test
-    @DisplayName("Should deactivate a LOCKED user (no status guard: LOCKED -> INACTIVE)")
-    void deactivateAccount_LockedUser_Succeeds() {
+    @DisplayName("Should throw UserAlreadyLockedException when target is LOCKED (deactivate only allows ACTIVE)")
+    void deactivateAccount_LockedUser_Throws() {
       UUID id = UUID.randomUUID();
       User user = user(id, UserRole.USER, UserStatus.LOCKED);
       when(userRepository.findById(id)).thenReturn(Optional.of(user));
-      when(userRepository.save(any(User.class))).thenAnswer(i -> persisted(i.getArgument(0)));
 
-      adminService.deactivateAccount(id, new DeactivateAccountRequest());
-
-      verify(userRepository).save(any(User.class));
+      assertThatThrownBy(() -> adminService.deactivateAccount(id))
+          .isInstanceOf(UserAlreadyLockedException.class);
+      verify(userRepository, never()).save(any());
     }
   }
 }

@@ -51,7 +51,14 @@ public class CollectorRegistryProcessor extends AbstractProcessor {
             CollectorDefinition collectorDef = collectorClass.getAnnotation(CollectorDefinition.class);
 
             String collectorId = collectorDef.id();
+            if (!isValidCollectorId(collectorId)) {
+                messager.printMessage(Diagnostic.Kind.ERROR,
+                    "Invalid collector id: " + collectorId, element);
+                continue;
+            }
             if (processedCollectors.contains(collectorId)) {
+                messager.printMessage(Diagnostic.Kind.ERROR,
+                    "Duplicate collector id: " + collectorId, element);
                 continue;
             }
 
@@ -77,6 +84,23 @@ public class CollectorRegistryProcessor extends AbstractProcessor {
         }
 
         return true;
+    }
+
+    private static boolean isValidCollectorId(String collectorId) {
+        if (collectorId == null || collectorId.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < collectorId.length(); i++) {
+            char c = collectorId.charAt(i);
+            boolean ok = (c >= 'A' && c <= 'Z')
+                    || (c >= 'a' && c <= 'z')
+                    || (c >= '0' && c <= '9')
+                    || c == '.' || c == '_' || c == '-';
+            if (!ok) {
+                return false;
+            }
+        }
+        return !collectorId.equals(".") && !collectorId.equals("..");
     }
 
     private List<ConfigInfo> extractConfigs(TypeElement collectorClass) {
@@ -149,8 +173,8 @@ public class CollectorRegistryProcessor extends AbstractProcessor {
                 MetricInfo m = metrics.get(i);
                 json.append("    {\n");
                 json.append("      \"name\": \"").append(escapeJson(m.name)).append("\",\n");
-                json.append("      \"type\": \"").append(m.type).append("\",\n");
-                json.append("      \"valueType\": \"").append(m.valueType).append("\",\n");
+                json.append("      \"type\": \"").append(escapeJson(m.type)).append("\",\n");
+                json.append("      \"valueType\": \"").append(escapeJson(m.valueType)).append("\",\n");
                 json.append("      \"unit\": \"").append(escapeJson(m.unit)).append("\",\n");
                 json.append("      \"demandedContext\": \"").append(escapeJson(m.demandedContext)).append("\",\n");
                 json.append("      \"groupByOptions\": [");
@@ -172,7 +196,7 @@ public class CollectorRegistryProcessor extends AbstractProcessor {
                 ConfigInfo c = configs.get(i);
                 json.append("    {\n");
                 json.append("      \"key\": \"").append(escapeJson(c.key)).append("\",\n");
-                json.append("      \"type\": \"").append(c.type).append("\",\n");
+                json.append("      \"type\": \"").append(escapeJson(c.type)).append("\",\n");
                 json.append("      \"description\": \"").append(escapeJson(c.description)).append("\",\n");
                 json.append("      \"default\": \"").append(escapeJson(c.defaultValue)).append("\",\n");
                 json.append("      \"required\": ").append(c.required).append("\n");
@@ -204,11 +228,35 @@ public class CollectorRegistryProcessor extends AbstractProcessor {
 
     private String escapeJson(String s) {
         if (s == null) return "";
-        return s.replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\n", "\\n")
-                .replace("\r", "\\r")
-                .replace("\t", "\\t");
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '\\':
+                    sb.append("\\\\");
+                    break;
+                case '"':
+                    sb.append("\\\"");
+                    break;
+                case '\n':
+                    sb.append("\\n");
+                    break;
+                case '\r':
+                    sb.append("\\r");
+                    break;
+                case '\t':
+                    sb.append("\\t");
+                    break;
+                default:
+                    if (c < 0x20) {
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                    break;
+            }
+        }
+        return sb.toString();
     }
 
     private static class MetricInfo {

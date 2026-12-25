@@ -3,8 +3,6 @@ package com.platform.uop.workspace.controller;
 import com.platform.uop.auth.security.UserPrincipal;
 import com.platform.uop.workspace.dto.AddWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.CreateWorkspaceRequest;
-import com.platform.uop.workspace.dto.FindWorkspaceMembersRequest;
-import com.platform.uop.workspace.dto.RemoveWorkspaceMemeberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceRequest;
 import com.platform.uop.workspace.dto.WorkspaceMemberResponse;
@@ -16,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -33,6 +32,10 @@ public class WorkspaceController {
   public WorkspaceResponse create(
       @Valid @RequestBody CreateWorkspaceRequest request,
       @AuthenticationPrincipal UserPrincipal principal) {
+    if (principal == null || principal.getUser() == null) {
+      throw new ResponseStatusException(
+          HttpStatus.UNAUTHORIZED, "Authentication required");
+    }
     return workspaceService.create(request, principal.getUser().getId());
   }
 
@@ -66,9 +69,8 @@ public class WorkspaceController {
   @GetMapping("/{id}/members")
   @PreAuthorize("hasRole('ADMIN') or @workspaceSecurity.canManageMembers(#id, principal)")
   public List<WorkspaceMemberResponse> findWorkspaceMembers(
-      @PathVariable UUID id,
-      @Valid @RequestBody FindWorkspaceMembersRequest request) {
-    return workspaceService.findWorkspaceMembers(request, id);
+      @PathVariable UUID id) {
+    return workspaceService.findWorkspaceMembers(id);
   }
 
   @PostMapping("/{id}/members")
@@ -88,12 +90,12 @@ public class WorkspaceController {
     return workspaceService.updateMemberRole(request, id);
   }
 
-  @DeleteMapping("/{id}/members")
+  @DeleteMapping("/{id}/members/{email}")
   @PreAuthorize("hasRole('ADMIN') or @workspaceSecurity.canManageMembers(#id, principal)")
   public void removeMember(
       @PathVariable UUID id,
-      @Valid @RequestBody RemoveWorkspaceMemeberRequest request) {
-    workspaceService.removeMember(request, id);
+      @PathVariable String email) {
+    workspaceService.removeMember(id, email);
   }
 
 }

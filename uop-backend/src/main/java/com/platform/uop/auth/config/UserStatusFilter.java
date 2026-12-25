@@ -13,18 +13,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import com.platform.uop.auth.security.UserPrincipal;
 import com.platform.uop.users.entity.User;
 import com.platform.uop.users.enums.UserStatus;
-import com.platform.uop.users.repository.UserRepository;
 
 import java.io.IOException;
 
 @Component
 public class UserStatusFilter extends OncePerRequestFilter {
-
-    private final UserRepository userRepository;
-
-    public UserStatusFilter(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -33,19 +26,14 @@ public class UserStatusFilter extends OncePerRequestFilter {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
         if (authentication != null && authentication.isAuthenticated()
-                && authentication.getPrincipal() instanceof UserPrincipal principal) {
+                && authentication.getPrincipal() instanceof UserPrincipal principal
+                && principal.getUser() != null) {
 
-            User user = userRepository.findById(principal.getUser().getId()).orElse(null);
+            User user = principal.getUser();
 
-            if (user == null || user.getStatus() != UserStatus.ACTIVE) {
+            if (user.getStatus() != UserStatus.ACTIVE) {
                 SecurityContextHolder.clearContext();
                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User account is not active");
-                return;
-            }
-
-            if (!principal.getUser().getEmail().equals(user.getEmail())) {
-                SecurityContextHolder.clearContext();
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User account has been modified");
                 return;
             }
         }

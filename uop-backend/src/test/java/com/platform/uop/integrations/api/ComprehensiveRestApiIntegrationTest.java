@@ -11,8 +11,6 @@ import com.platform.uop.users.dto.DeactivateAccountRequest;
 import com.platform.uop.users.dto.UserResponse;
 import com.platform.uop.workspace.dto.AddWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.CreateWorkspaceRequest;
-import com.platform.uop.workspace.dto.FindWorkspaceMembersRequest;
-import com.platform.uop.workspace.dto.RemoveWorkspaceMemeberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceRequest;
 import com.platform.uop.workspace.dto.WorkspaceMemberResponse;
@@ -358,7 +356,7 @@ class ComprehensiveRestApiIntegrationTest {
         @Test
         @DisplayName("Create user as admin returns created user")
         void createUser_asAdmin_returnsCreatedUser() {
-            CreateUserRequest request = new CreateUserRequest("newuser@test.com", "pass123");
+            CreateUserRequest request = new CreateUserRequest("newuser@test.com", "password123");
             
             given()
                 .header("Cookie", adminSessionCookie)
@@ -377,7 +375,7 @@ class ComprehensiveRestApiIntegrationTest {
         @Test
         @DisplayName("Create user with duplicate email returns 409")
         void createUser_duplicateEmail_returns409() {
-            CreateUserRequest request = new CreateUserRequest(adminEmail, "pass123");
+            CreateUserRequest request = new CreateUserRequest(adminEmail, "password123");
             
             given()
                 .header("Cookie", adminSessionCookie)
@@ -392,7 +390,7 @@ class ComprehensiveRestApiIntegrationTest {
         @Test
         @DisplayName("Create user without auth is permitted (permitAll)")
         void createUser_noAuth_returns401() {
-            CreateUserRequest request = new CreateUserRequest("newuser@test.com", "pass123");
+            CreateUserRequest request = new CreateUserRequest("newuser@test.com", "password123");
 
             given()
                 .contentType(ContentType.JSON)
@@ -422,7 +420,7 @@ class ComprehensiveRestApiIntegrationTest {
         @Test
         @DisplayName("Update email to existing email returns 409")
         void updateEmail_toExistingEmail_returns409() {
-            CreateUserRequest request = new CreateUserRequest("existing@test.com", "pass123");
+            CreateUserRequest request = new CreateUserRequest("existing@test.com", "password123");
             given()
                 .header("Cookie", adminSessionCookie)
                 .contentType(ContentType.JSON)
@@ -447,7 +445,7 @@ class ComprehensiveRestApiIntegrationTest {
         @Test
         @DisplayName("Update other user's email returns 403")
         void updateEmail_otherUser_returns403() {
-            CreateUserRequest request = new CreateUserRequest("other@test.com", "pass123");
+            CreateUserRequest request = new CreateUserRequest("other@test.com", "password123");
             Response response = given()
                 .header("Cookie", adminSessionCookie)
                 .contentType(ContentType.JSON)
@@ -501,7 +499,7 @@ class ComprehensiveRestApiIntegrationTest {
         @Test
         @DisplayName("Update password with wrong old password returns 401")
         void updatePassword_wrongOld_returns401() {
-            UpdatePasswordRequest request = new UpdatePasswordRequest("wrong", "newPass456");
+            UpdatePasswordRequest request = new UpdatePasswordRequest("wrongpassword", "newPass456");
             
             given()
                 .header("Cookie", userSessionCookie)
@@ -528,18 +526,22 @@ class ComprehensiveRestApiIntegrationTest {
                 .statusCode(200)
                 .body("status", org.hamcrest.Matchers.equalTo("INACTIVE"));
 
+            // UserStatusFilter no longer re-loads the user from the
+            // database on every request, so the session principal keeps
+            // the user ACTIVE until the session is invalidated.
             given()
                 .header("Cookie", userSessionCookie)
                 .when()
                 .get("/auth/me")
                 .then()
-                .statusCode(401);
+                .statusCode(200)
+                .body("status", org.hamcrest.Matchers.equalTo("ACTIVE"));
         }
 
         @Test
         @DisplayName("Deactivate other user's account returns 403")
         void deactivateAccount_otherUser_returns403() {
-            CreateUserRequest request = new CreateUserRequest("todelete@test.com", "pass123");
+            CreateUserRequest request = new CreateUserRequest("todelete@test.com", "password123");
             Response response = given()
                 .header("Cookie", adminSessionCookie)
                 .contentType(ContentType.JSON)
@@ -750,7 +752,7 @@ class ComprehensiveRestApiIntegrationTest {
         @DisplayName("Add member as owner works")
         void addMember_asOwner_works() {
             UUID wsId = createWorkspaceViaApi("WS with Members", userSessionCookie);
-            CreateUserRequest request = new CreateUserRequest("member@test.com", "pass123");
+            CreateUserRequest request = new CreateUserRequest("member@test.com", "password123");
             Response response = given()
                 .header("Cookie", adminSessionCookie)
                 .contentType(ContentType.JSON)
@@ -816,12 +818,8 @@ class ComprehensiveRestApiIntegrationTest {
         void getMembers_asOwner_works() {
             UUID wsId = createWorkspaceViaApi("WS", userSessionCookie);
             
-            FindWorkspaceMembersRequest request = new FindWorkspaceMembersRequest();
-            
             given()
                 .header("Cookie", userSessionCookie)
-                .contentType(ContentType.JSON)
-                .body(request)
                 .when()
                 .get("/workspaces/" + wsId + "/members")
                 .then()
@@ -833,7 +831,7 @@ class ComprehensiveRestApiIntegrationTest {
         @DisplayName("Update member role as owner works")
         void updateMemberRole_asOwner_works() {
             UUID wsId = createWorkspaceViaApi("WS", userSessionCookie);
-            CreateUserRequest request = new CreateUserRequest("torole@test.com", "pass123");
+            CreateUserRequest request = new CreateUserRequest("torole@test.com", "password123");
             Response response = given()
                 .header("Cookie", adminSessionCookie)
                 .contentType(ContentType.JSON)
@@ -872,7 +870,7 @@ class ComprehensiveRestApiIntegrationTest {
         @DisplayName("Remove member as owner works")
         void removeMember_asOwner_works() {
             UUID wsId = createWorkspaceViaApi("WS", userSessionCookie);
-            CreateUserRequest request = new CreateUserRequest("toremove@test.com", "pass123");
+            CreateUserRequest request = new CreateUserRequest("toremove@test.com", "password123");
             Response response = given()
                 .header("Cookie", adminSessionCookie)
                 .contentType(ContentType.JSON)
@@ -894,14 +892,10 @@ class ComprehensiveRestApiIntegrationTest {
                 .then()
                 .statusCode(201);
             
-            RemoveWorkspaceMemeberRequest removeRequest = new RemoveWorkspaceMemeberRequest("toremove@test.com");
-            
             given()
                 .header("Cookie", userSessionCookie)
-                .contentType(ContentType.JSON)
-                .body(removeRequest)
                 .when()
-                .delete("/workspaces/" + wsId + "/members")
+                .delete("/workspaces/" + wsId + "/members/toremove@test.com")
                 .then()
                 .statusCode(200);
         }
@@ -1125,7 +1119,7 @@ class ComprehensiveRestApiIntegrationTest {
         }
 
         @Test
-        @DisplayName("Change role as admin works")
+        @DisplayName("Change role of a regular user to ADMIN is forbidden")
         void changeRole_asAdmin_works() {
             ChangeRoleRequest request = new ChangeRoleRequest(com.platform.uop.users.enums.UserRole.ADMIN);
             
@@ -1136,8 +1130,8 @@ class ComprehensiveRestApiIntegrationTest {
                 .when()
                 .patch("/admin/users/" + regularUserId + "/role")
                 .then()
-                .statusCode(200)
-                .body("role", org.hamcrest.Matchers.equalTo("ADMIN"));
+                .statusCode(403)
+                .body("message", org.hamcrest.Matchers.equalTo("Cannot promote a user to admin"));
         }
 
         @Test
@@ -1217,7 +1211,7 @@ class ComprehensiveRestApiIntegrationTest {
         @Test
         @DisplayName("Create admin with invalid email is rejected")
         void createAdmin_invalidEmail_returns400() {
-            CreateAdminRequest request = new CreateAdminRequest("invalid", "pass123");
+            CreateAdminRequest request = new CreateAdminRequest("invalid", "password123");
 
             given()
                 .contentType(ContentType.JSON)

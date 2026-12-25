@@ -9,5 +9,5 @@ docker compose -f docker-compose.yml up -d
 
 echo ""
 echo "Prod containers started (postgres + backend)."
-echo "App: http://localhost:8080"
-echo "Actuator: http://localhost:8080/actuator/health (prod profile; no dev endpoints, no /ui frontend)"
+echo "App: http://localhost:8081"
+echo "Actuator: http://localhost:8081/actuator/health (prod profile; no dev endpoints, no /ui frontend)"

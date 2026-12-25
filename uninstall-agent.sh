@@ -51,10 +51,12 @@ if [[ -f "${INSTALL_DIR}/uop-agent" ]]; then
     rm -f "${INSTALL_DIR}/uop-agent"
 fi
 
-if [[ -f "${INSTALL_DIR}/uop-agent-"*.jar ]]; then
+shopt -s nullglob
+for jar in "${INSTALL_DIR}/uop-agent-"*.jar; do
     log_info "Removing agent JAR..."
-    rm -f "${INSTALL_DIR}/uop-agent-"*.jar
-fi
+    rm -f "$jar"
+done
+shopt -u nullglob
 
 # Remove config
 if [[ -d "${CONFIG_DIR}" ]]; then

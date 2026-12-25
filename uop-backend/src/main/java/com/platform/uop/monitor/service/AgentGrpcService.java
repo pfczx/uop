@@ -188,11 +188,27 @@ public class AgentGrpcService extends AgentServiceGrpc.AgentServiceImplBase {
       private void handleDescriptorApplied(AgentMessage message) {
         var applied = message.getDescriptorApplied();
 
+        if (monitorId == null) {
+          throw Status.INVALID_ARGUMENT
+              .withDescription("Monitor is not bound to an agent connection")
+              .asRuntimeException();
+        }
+
+        Monitor monitor = monitorRepository.findById(monitorId)
+            .orElseThrow(() -> Status.NOT_FOUND
+                .withDescription("Monitor not found")
+                .asRuntimeException());
+
         if (!applied.getSuccess()) {
           logger.warn(
               "Agent failed to apply descriptor for monitor {}: {}",
               monitorId,
               applied.getErrorMessage());
+          monitor.setDescriptorError(
+              applied.getErrorMessage() == null || applied.getErrorMessage().isBlank()
+                  ? "Agent failed to apply descriptor"
+                  : applied.getErrorMessage());
+          monitorRepository.save(monitor);
           return;
         }
 
@@ -200,6 +216,8 @@ public class AgentGrpcService extends AgentServiceGrpc.AgentServiceImplBase {
             "Agent applied descriptor version {} for monitor {}",
             applied.getDescriptorVersion(),
             monitorId);
+        monitor.clearDescriptorError();
+        monitorRepository.save(monitor);
       }
 
       private void fail(Throwable error) {

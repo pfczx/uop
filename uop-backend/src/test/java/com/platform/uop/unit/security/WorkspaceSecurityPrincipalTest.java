@@ -85,24 +85,4 @@ class WorkspaceSecurityPrincipalTest {
 
     assertThat(workspaceSecurity.isOwner(workspaceId, principal(userId))).isFalse();
   }
-
-  @Test
-  void isMember_principal_true() {
-    UUID workspaceId = UUID.randomUUID();
-    UUID userId = UUID.randomUUID();
-    when(workspaceMemberRepository.existsByWorkspaceIdAndUserId(workspaceId, userId))
-        .thenReturn(true);
-
-    assertThat(workspaceSecurity.isMember(workspaceId, principal(userId))).isTrue();
-  }
-
-  @Test
-  void isMember_principal_false() {
-    UUID workspaceId = UUID.randomUUID();
-    UUID userId = UUID.randomUUID();
-    when(workspaceMemberRepository.existsByWorkspaceIdAndUserId(workspaceId, userId))
-        .thenReturn(false);
-
-    assertThat(workspaceSecurity.isMember(workspaceId, principal(userId))).isFalse();
-  }
 }

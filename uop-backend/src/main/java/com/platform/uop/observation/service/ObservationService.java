@@ -9,6 +9,7 @@ import com.platform.uop.observation.entity.ObservationBatch;
 import com.platform.uop.observation.entity.ObservationEntity;
 import com.platform.uop.observation.repository.ObservationBatchRepository;
 import com.platform.uop.observation.repository.ObservationRepository;
+import com.platform.uop.proto.v1.ConfigurationEntry;
 import com.platform.uop.proto.v1.MetricDescriptor;
 import com.platform.uop.proto.v1.MonitorDescriptor;
 import com.platform.uop.proto.v1.Observation;
@@ -16,6 +17,7 @@ import com.platform.uop.proto.v1.Value;
 import com.platform.uop.proto.v1.ValueType;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 import java.util.List;
@@ -73,10 +75,17 @@ public class ObservationService {
         .map(observation -> new ObservationEntity(monitor, observation))
         .toList();
 
-    observationRepository.saveAll(entities);
+    // Insert the batch receipt before the observations: the receipt
+    // unique constraint (monitor_id, batch_id) is the serialization
+    // point for concurrent duplicate batches.
+    try {
+      batchReceiptRepository.saveAndFlush(
+          new ObservationBatch(monitor, batchId));
+    } catch (DataIntegrityViolationException exception) {
+      return new BatchSaveResult(true, 0);
+    }
 
-    batchReceiptRepository.save(
-        new ObservationBatch(monitor, batchId));
+    observationRepository.saveAll(entities);
 
     return new BatchSaveResult(false, entities.size());
   }
@@ -123,10 +132,11 @@ public class ObservationService {
           BAD_REQUEST, "Invalid observation batch ID");
     }
 
-    if (observations == null || observations.size() > MAX_BATCH_SIZE) {
+    if (observations == null || observations.isEmpty()
+        || observations.size() > MAX_BATCH_SIZE) {
       throw new ResponseStatusException(
           BAD_REQUEST,
-          "Observation batch must contain between 0 and "
+          "Observation batch must contain between 1 and "
               + MAX_BATCH_SIZE + " observations");
     }
 
@@ -144,21 +154,46 @@ public class ObservationService {
   }
 
   private DescriptorValidationCache getOrBuildCache(MonitorDescriptor descriptor) {
+    if (descriptor == null || descriptor.getId() == null) {
+      throw new ResponseStatusException(
+          BAD_REQUEST, "Monitor descriptor is required");
+    }
     return validationCache.computeIfAbsent(descriptor.getId(), id -> buildCache(descriptor));
   }
 
   private DescriptorValidationCache buildCache(MonitorDescriptor descriptor) {
     Map<String, Set<String>> demandedContext = descriptor.getEntriesList().stream()
-        .filter(e -> e.getKey().startsWith("metric.") && e.getKey().endsWith(".demanded_context"))
+        .filter(e -> e.getKey() != null
+            && e.getKey().startsWith("metric.")
+            && e.getKey().endsWith(".demanded_context"))
         .collect(Collectors.toMap(
-            e -> e.getKey().substring(7, e.getKey().length() - 18),  // extract metric name
-            e -> Set.of(e.getValue().getStringValue().split(","))
+            e -> e.getKey().substring(7, e.getKey().length() - ".demanded_context".length()),
+            e -> parseDemandedContext(e),
+            (first, second) -> first
         ));
 
     Map<String, ValueType> metricTypes = descriptor.getMetricsList().stream()
-        .collect(Collectors.toMap(MetricDescriptor::getName, MetricDescriptor::getValueType));
+        .collect(Collectors.toMap(
+            MetricDescriptor::getName,
+            MetricDescriptor::getValueType,
+            (first, second) -> first
+        ));
 
     return new DescriptorValidationCache(demandedContext, metricTypes);
+  }
+
+  private static Set<String> parseDemandedContext(ConfigurationEntry entry) {
+    if (entry.getValue() == null || entry.getValue().getStringValue() == null) {
+      return Set.of();
+    }
+    String value = entry.getValue().getStringValue();
+    if (value.isBlank()) {
+      return Set.of();
+    }
+    return java.util.Arrays.stream(value.split(","))
+        .map(String::trim)
+        .filter(key -> !key.isEmpty())
+        .collect(java.util.stream.Collectors.toSet());
   }
 
   private void validateObservation(Observation obs, DescriptorValidationCache cache) {

@@ -385,24 +385,41 @@ public class DevController {
   }
 
   private void stopAgentProcess() {
-    if (agentProcess == null) {
-      agentStatus = "stopped";
-      return;
-    }
-    if (agentProcess.isAlive()) {
-      agentProcess.destroy();
-      try {
-        if (!agentProcess.waitFor(5, TimeUnit.SECONDS)) {
+    if (agentProcess != null) {
+      if (agentProcess.isAlive()) {
+        agentProcess.destroy();
+        try {
+          if (!agentProcess.waitFor(5, TimeUnit.SECONDS)) {
+            agentProcess.destroyForcibly();
+          }
+        } catch (InterruptedException exception) {
+          Thread.currentThread().interrupt();
           agentProcess.destroyForcibly();
         }
-      } catch (InterruptedException exception) {
-        Thread.currentThread().interrupt();
-        agentProcess.destroyForcibly();
+        logAgentLine("[dev] stopped agent");
       }
-      logAgentLine("[dev] stopped agent");
+      agentProcess = null;
     }
-    agentProcess = null;
     agentStatus = "stopped";
+    cleanupAgentCredentialDir();
+  }
+
+  private void cleanupAgentCredentialDir() {
+    if (agentCredentialDir == null) {
+      return;
+    }
+    try (Stream<Path> paths = Files.walk(agentCredentialDir)) {
+      paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+        try {
+          Files.deleteIfExists(path);
+        } catch (IOException exception) {
+          // Ignore cleanup failures; the directory is best-effort.
+        }
+      });
+    } catch (IOException exception) {
+      // Ignore cleanup failures; the directory is best-effort.
+    }
+    agentCredentialDir = null;
   }
 
   private void startAgentLogReader(Process process) {

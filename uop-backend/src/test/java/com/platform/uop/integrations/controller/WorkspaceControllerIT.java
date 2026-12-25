@@ -34,8 +34,6 @@ import com.platform.uop.users.repository.UserRepository;
 import com.platform.uop.workspace.security.WorkspaceSecurity;
 import com.platform.uop.workspace.dto.AddWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.CreateWorkspaceRequest;
-import com.platform.uop.workspace.dto.FindWorkspaceMembersRequest;
-import com.platform.uop.workspace.dto.RemoveWorkspaceMemeberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceRequest;
 import com.platform.uop.workspace.entity.Workspace;
@@ -429,12 +427,8 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldReturnMembersAsOwner() throws Exception {
     login("owner@example.com", "password123", ownerSession);
 
-    FindWorkspaceMembersRequest request = new FindWorkspaceMembersRequest();
-
     mockMvc.perform(get("/api/workspaces/{id}/members", workspaceId)
-            .session(ownerSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+            .session(ownerSession))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$").isArray())
         .andExpect(jsonPath("$.length()").value(4))
@@ -449,12 +443,8 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldReturnMembersAsAdmin() throws Exception {
     login("admin@example.com", "password123", adminSession);
 
-    FindWorkspaceMembersRequest request = new FindWorkspaceMembersRequest();
-
     mockMvc.perform(get("/api/workspaces/{id}/members", workspaceId)
-            .session(adminSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+            .session(adminSession))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(4));
   }
@@ -464,12 +454,8 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldRejectFindMembersAsMember() throws Exception {
     login("member@example.com", "password123", memberSession);
 
-    FindWorkspaceMembersRequest request = new FindWorkspaceMembersRequest();
-
     mockMvc.perform(get("/api/workspaces/{id}/members", workspaceId)
-            .session(memberSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+            .session(memberSession))
         .andExpect(status().isForbidden());
   }
 
@@ -478,12 +464,8 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldRejectFindMembersAsViewer() throws Exception {
     login("viewer@example.com", "password123", viewerSession);
 
-    FindWorkspaceMembersRequest request = new FindWorkspaceMembersRequest();
-
     mockMvc.perform(get("/api/workspaces/{id}/members", workspaceId)
-            .session(viewerSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+            .session(viewerSession))
         .andExpect(status().isForbidden());
   }
 
@@ -545,7 +527,6 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
             principal, null, principal.getAuthorities());
     System.out.println("WorkspaceSecurity.canManageMembers: " + workspaceSecurity.canManageMembers(workspaceId, auth));
     System.out.println("WorkspaceSecurity.isOwner: " + workspaceSecurity.isOwner(workspaceId, auth));
-    System.out.println("WorkspaceSecurity.isMember: " + workspaceSecurity.isMember(workspaceId, auth));
 
     AddWorkspaceMemberRequest request = new AddWorkspaceMemberRequest("other@example.com", WorkspaceRole.OWNER);
 
@@ -708,12 +689,8 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldRemoveMemberAsOwner() throws Exception {
     login("owner@example.com", "password123", ownerSession);
 
-    RemoveWorkspaceMemeberRequest request = new RemoveWorkspaceMemeberRequest("member@example.com");
-
-    mockMvc.perform(delete("/api/workspaces/{id}/members", workspaceId)
-            .session(ownerSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+    mockMvc.perform(delete("/api/workspaces/{id}/members/{email}", workspaceId, "member@example.com")
+            .session(ownerSession))
         .andExpect(status().isOk());
 
     assertThat(workspaceMemberRepository.existsByWorkspaceIdAndUserId(workspaceId, memberId)).isFalse();
@@ -724,13 +701,11 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldRemoveMemberAsAdmin() throws Exception {
     login("admin@example.com", "password123", adminSession);
 
-    RemoveWorkspaceMemeberRequest request = new RemoveWorkspaceMemeberRequest("member@example.com");
-
-    mockMvc.perform(delete("/api/workspaces/{id}/members", workspaceId)
-            .session(adminSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+    mockMvc.perform(delete("/api/workspaces/{id}/members/{email}", workspaceId, "member@example.com")
+            .session(adminSession))
         .andExpect(status().isOk());
+
+    assertThat(workspaceMemberRepository.existsByWorkspaceIdAndUserId(workspaceId, memberId)).isFalse();
   }
 
   @Test
@@ -738,12 +713,8 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldRejectRemoveMemberAsMember() throws Exception {
     login("member@example.com", "password123", memberSession);
 
-    RemoveWorkspaceMemeberRequest request = new RemoveWorkspaceMemeberRequest("viewer@example.com");
-
-    mockMvc.perform(delete("/api/workspaces/{id}/members", workspaceId)
-            .session(memberSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+    mockMvc.perform(delete("/api/workspaces/{id}/members/{email}", workspaceId, "viewer@example.com")
+            .session(memberSession))
         .andExpect(status().isForbidden());
   }
 
@@ -752,12 +723,8 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldRejectRemoveOwner() throws Exception {
     login("owner@example.com", "password123", ownerSession);
 
-    RemoveWorkspaceMemeberRequest request = new RemoveWorkspaceMemeberRequest("owner@example.com");
-
-    mockMvc.perform(delete("/api/workspaces/{id}/members", workspaceId)
-            .session(ownerSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+    mockMvc.perform(delete("/api/workspaces/{id}/members/{email}", workspaceId, "owner@example.com")
+            .session(ownerSession))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.message").value("Cannot delete owner"));
 
@@ -769,12 +736,8 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldRejectRemoveNonExistentMember() throws Exception {
     login("owner@example.com", "password123", ownerSession);
 
-    RemoveWorkspaceMemeberRequest request = new RemoveWorkspaceMemeberRequest("nonexistent@example.com");
-
-    mockMvc.perform(delete("/api/workspaces/{id}/members", workspaceId)
-            .session(ownerSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
+    mockMvc.perform(delete("/api/workspaces/{id}/members/{email}", workspaceId, "nonexistent@example.com")
+            .session(ownerSession))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.message").value("User not found"));
   }
@@ -784,12 +747,9 @@ class WorkspaceControllerIT extends AbstractPostgresIntegrationTest {
   void shouldRejectRemoveWithInvalidEmail() throws Exception {
     login("owner@example.com", "password123", ownerSession);
 
-    RemoveWorkspaceMemeberRequest request = new RemoveWorkspaceMemeberRequest("invalid-email");
-
-    mockMvc.perform(delete("/api/workspaces/{id}/members", workspaceId)
-            .session(ownerSession)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(request)))
-        .andExpect(status().isBadRequest());
+    mockMvc.perform(delete("/api/workspaces/{id}/members/{email}", workspaceId, "invalid-email")
+            .session(ownerSession))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.message").value("User not found"));
   }
 }

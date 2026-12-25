@@ -1,5 +1,6 @@
 package com.platform.uop.agent.sdk;
 
+import com.platform.uop.proto.v1.MetricDescriptor;
 import com.platform.uop.proto.v1.MonitorDescriptor;
 import com.platform.uop.proto.v1.Observation;
 import com.platform.uop.proto.v1.ObservationBatch;
@@ -22,8 +23,7 @@ public class ObservationService {
   private final Map<UUID, ObservationBatch> pendingBatches;
   private final Set<String> enabledMetrics = ConcurrentHashMap.newKeySet();
 
-  private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
-      r -> { Thread t = new Thread(r, "observation-service"); t.setDaemon(true); return t; });
+  private volatile ScheduledExecutorService scheduler;
 
   private final Map<Collector, ScheduledFuture<?>> collectorTasks = new ConcurrentHashMap<>();
 
@@ -53,14 +53,18 @@ public class ObservationService {
           .toList());
     }
 
+    ScheduledExecutorService executor = ensureScheduler();
+
     for (Collector collector : collectors) {
-      String metricName = collector.getDescriptor().getName();
+      MetricDescriptor collectorDescriptor = collector.getDescriptor();
+      if (collectorDescriptor == null) continue;
+      String metricName = collectorDescriptor.getName();
       if (!enabledMetrics.contains(metricName)) continue;
 
       long intervalMillis = collector.getInterval().toMillis();
       if (intervalMillis <= 0) intervalMillis = 1000;
 
-      ScheduledFuture<?> task = scheduler.scheduleWithFixedDelay(
+      ScheduledFuture<?> task = executor.scheduleWithFixedDelay(
           () -> {
             if (!running) return;
             collect(collector);
@@ -69,9 +73,17 @@ public class ObservationService {
       collectorTasks.put(collector, task);
     }
 
-    scheduler.scheduleAtFixedRate(
+    executor.scheduleAtFixedRate(
         this::flushObservations,
         flushIntervalSeconds, flushIntervalSeconds, TimeUnit.SECONDS);
+  }
+
+  private ScheduledExecutorService ensureScheduler() {
+    if (scheduler == null || scheduler.isShutdown()) {
+      scheduler = Executors.newSingleThreadScheduledExecutor(
+          r -> { Thread t = new Thread(r, "observation-service"); t.setDaemon(true); return t; });
+    }
+    return scheduler;
   }
 
   private void collect(Collector collector) {
@@ -115,14 +127,18 @@ public class ObservationService {
     }
     collectorTasks.clear();
 
-    scheduler.shutdown();
-    try {
-      if (!scheduler.awaitTermination(2, TimeUnit.SECONDS)) {
-        scheduler.shutdownNow();
+    ScheduledExecutorService sched = scheduler;
+    if (sched != null) {
+      sched.shutdown();
+      try {
+        if (!sched.awaitTermination(2, TimeUnit.SECONDS)) {
+          sched.shutdownNow();
+        }
+      } catch (InterruptedException e) {
+        sched.shutdownNow();
+        Thread.currentThread().interrupt();
       }
-    } catch (InterruptedException e) {
-      scheduler.shutdownNow();
-      Thread.currentThread().interrupt();
+      scheduler = null;
     }
     flushObservations();
   }

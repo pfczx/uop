@@ -152,12 +152,6 @@
             <version>1.78.1</version>
           </dependency>
 
-          <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>postgresql</artifactId>
-            <version>1.21.3</version>
-          </dependency>
-
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -339,7 +333,6 @@
                 <configuration>
                     <parameters>true</parameters>
                     <forceJavacCompilerUse>true</forceJavacCompilerUse>
-                    <enablePreview>true</enablePreview>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>
@@ -347,9 +340,6 @@
                             <version>1.18.46</version>
                         </path>
                     </annotationProcessorPaths>
-                    <compilerArgs>
-                        <arg>--enable-preview</arg>
-                    </compilerArgs>
                 </configuration>
             </plugin>
 

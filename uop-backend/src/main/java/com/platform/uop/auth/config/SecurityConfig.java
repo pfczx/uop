@@ -39,6 +39,11 @@ public class SecurityConfig {
 
     if (!csrfEnabled) {
       http.csrf(csrf -> csrf.disable());
+    } else {
+      // Login and setup are unauthenticated JSON POSTs; CSRF protection
+      // would reject them before they reach the controllers.
+      http.csrf(csrf -> csrf.ignoringRequestMatchers(
+          "/api/auth/login", "/api/auth/logout", "/api/setup/**"));
     }
 
     boolean dev = env.acceptsProfiles(Profiles.of("dev"));

@@ -37,3 +37,6 @@ build/
 
 ## env ##
 .env
+
+### Maven shade ###
+dependency-reduced-pom.xml

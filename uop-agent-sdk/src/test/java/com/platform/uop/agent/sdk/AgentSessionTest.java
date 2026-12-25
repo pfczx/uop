@@ -211,6 +211,45 @@ class AgentSessionTest {
     }
 
     @Test
+    void handleRegistrationAccepted_withoutMonitorDescriptor_sendsFailureAndDoesNotThrow() {
+        setupSession();
+
+        session.handleRegistrationAccepted(
+            RegistrationAccepted.newBuilder().setCredential("cred").build());
+
+        verify(agentObserver).onNext(argThat(msg ->
+            msg.getMessageCase() == AgentMessage.MessageCase.DESCRIPTOR_APPLIED
+            && !msg.getDescriptorApplied().getSuccess()
+            && msg.getDescriptorApplied().getErrorMessage().equals("missing monitor_descriptor")));
+    }
+
+    @Test
+    void handleDescriptorUpdate_withoutMonitorDescriptor_sendsFailureAndDoesNotThrow() {
+        setupSession();
+
+        session.handleDescriptorUpdate(DescriptorUpdate.newBuilder().build());
+
+        verify(agentObserver).onNext(argThat(msg ->
+            msg.getMessageCase() == AgentMessage.MessageCase.DESCRIPTOR_APPLIED
+            && !msg.getDescriptorApplied().getSuccess()
+            && msg.getDescriptorApplied().getErrorMessage().equals("missing monitor_descriptor")));
+    }
+
+    @Test
+    void send_whenObserverOnNextThrowsIllegalState_dropsMessage() throws Exception {
+        setupSession();
+        session.start();
+
+        org.mockito.Mockito.doThrow(new IllegalStateException("call cancelled"))
+            .when(agentObserver).onNext(org.mockito.ArgumentMatchers.any(AgentMessage.class));
+
+        // Must not propagate the IllegalStateException
+        session.send(AgentMessage.newBuilder().build());
+
+        assertThat(session.isRunning()).isTrue();
+    }
+
+    @Test
     void handleObservationAcknowledgement_removesBatchOnSuccess() {
         setupSession();
 
@@ -292,7 +331,22 @@ class AgentSessionTest {
         session.reconnect();
 
         verify(mockAgentGrpc).disconnect();
-        verify(mockAgentGrpc, org.mockito.Mockito.atLeastOnce()).connect();
+        // The reconnect delay/connect happens on a dedicated thread, so the
+        // verification must wait for the delayed connect.
+        verify(mockAgentGrpc, org.mockito.Mockito.timeout(5000).atLeastOnce()).connect();
+    }
+
+    @Test
+    void reconnect_doesNotBlockCallingThread() {
+        setupSession();
+
+        long start = System.currentTimeMillis();
+        session.reconnect();
+        long elapsed = System.currentTimeMillis() - start;
+
+        // reconnect() returns immediately; the delayed connect happens later
+        // on the "agent-reconnect" thread.
+        assertThat(elapsed).isLessThan(900);
     }
 
     @Test

@@ -198,7 +198,7 @@ class MonitorServiceTest {
     }
 
     @Test
-    @DisplayName("Should throw IllegalArgumentException when descriptor id changes")
+    @DisplayName("Should throw ResponseStatusException when descriptor id changes")
     void update_DescriptorIdChanged_Throws() {
       UUID workspaceId = UUID.randomUUID();
       UUID monitorId = UUID.randomUUID();
@@ -215,8 +215,10 @@ class MonitorServiceTest {
           .thenReturn(Optional.of(monitor));
 
       assertThatThrownBy(() -> monitorService.update(request, workspaceId, monitorId))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessage("Monitor descriptor ID cannot be changed");
+          .isInstanceOf(ResponseStatusException.class)
+          .hasMessageContaining("Monitor descriptor ID cannot be changed")
+          .extracting("statusCode")
+          .isEqualTo(HttpStatus.CONFLICT);
 
       verify(monitorRepository, never()).save(any());
       verify(agentConnectionService, never()).sendDescriptor(any(), any());
@@ -400,9 +402,10 @@ class MonitorServiceTest {
       Workspace workspace = workspace(workspaceId);
       Monitor monitor = monitor(monitorId, workspace, false);
 
-      when(monitorRepository.findById(monitorId)).thenReturn(Optional.of(monitor));
+      when(monitorRepository.findByIdAndWorkspaceId(monitorId, workspaceId))
+          .thenReturn(Optional.of(monitor));
 
-      MonitorDescriptor descriptor = monitorService.getDescriptor(monitorId);
+      MonitorDescriptor descriptor = monitorService.getDescriptor(workspaceId, monitorId);
 
       assertThat(descriptor.getId()).isEqualTo("desc-1");
       assertThat(descriptor.getName()).isEqualTo("Test Monitor");
@@ -412,10 +415,12 @@ class MonitorServiceTest {
     @DisplayName("Should throw NOT_FOUND when monitor does not exist")
     void getDescriptor_MonitorNotFound_Throws() {
       UUID monitorId = UUID.randomUUID();
+      UUID workspaceId = UUID.randomUUID();
 
-      when(monitorRepository.findById(monitorId)).thenReturn(Optional.empty());
+      when(monitorRepository.findByIdAndWorkspaceId(monitorId, workspaceId))
+          .thenReturn(Optional.empty());
 
-      assertThatThrownBy(() -> monitorService.getDescriptor(monitorId))
+      assertThatThrownBy(() -> monitorService.getDescriptor(workspaceId, monitorId))
           .isInstanceOf(ResponseStatusException.class)
           .hasMessageContaining("Monitor not found");
     }

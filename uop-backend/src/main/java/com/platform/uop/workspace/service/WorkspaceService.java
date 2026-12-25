@@ -4,8 +4,6 @@ import com.platform.uop.users.entity.User;
 import com.platform.uop.users.repository.UserRepository;
 import com.platform.uop.workspace.dto.AddWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.CreateWorkspaceRequest;
-import com.platform.uop.workspace.dto.FindWorkspaceMembersRequest;
-import com.platform.uop.workspace.dto.RemoveWorkspaceMemeberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceMemberRequest;
 import com.platform.uop.workspace.dto.UpdateWorkspaceRequest;
 import com.platform.uop.workspace.dto.WorkspaceMemberResponse;
@@ -23,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.UUID;
 
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
@@ -95,7 +94,7 @@ public class WorkspaceService {
   }
 
   @Transactional(readOnly = true)
-  public List<WorkspaceMemberResponse> findWorkspaceMembers(FindWorkspaceMembersRequest request, UUID id) {
+  public List<WorkspaceMemberResponse> findWorkspaceMembers(UUID id) {
 
     return workspaceMemberRepository.findAllByWorkspaceId(id)
         .stream()
@@ -117,6 +116,11 @@ public class WorkspaceService {
     User user = userRepository.findByEmail(request.email())
         .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
             "User not found"));
+
+    if (workspaceMemberRepository.existsByWorkspaceIdAndUserId(id, user.getId())) {
+      throw new ResponseStatusException(
+          CONFLICT, "User is already a member of this workspace");
+    }
 
     WorkspaceMember member = new WorkspaceMember(workspace, user, request.role());
 
@@ -140,10 +144,10 @@ public class WorkspaceService {
 
   }
 
-  public void removeMember(RemoveWorkspaceMemeberRequest request, UUID id) {
+  public void removeMember(UUID id, String email) {
 
     WorkspaceMember member = workspaceMemberRepository
-        .findByWorkspaceIdAndUserEmail(id, request.email())
+        .findByWorkspaceIdAndUserEmail(id, email)
         .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
 
     if (member.getRole() == WorkspaceRole.OWNER) {

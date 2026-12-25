@@ -57,10 +57,11 @@ public class DescriptorBuilder {
                     .build());
             }
 
-            // Add config defaults
+            // Add config defaults (registry config keys already carry the
+            // collector prefix, e.g. "collector.disk.min_free_percent")
             for (ConfigDefinition c : def.getConfig()) {
                 builder.addEntries(ConfigurationEntry.newBuilder()
-                    .setKey("collector." + id + "." + c.getKey())
+                    .setKey(c.getKey())
                     .setValue(toProtoConfigValue(c.getType(), c.getDefault()))
                     .build());
             }
@@ -83,29 +84,35 @@ public class DescriptorBuilder {
     }
 
     private com.platform.uop.proto.v1.MetricType parseMetricType(String type) {
+        if (type == null) {
+            return com.platform.uop.proto.v1.MetricType.METRIC_TYPE_GAUGE;
+        }
         return switch (type.toUpperCase()) {
-            case "GAUGE" -> com.platform.uop.proto.v1.MetricType.METRIC_TYPE_GAUGE;
-            case "COUNTER" -> com.platform.uop.proto.v1.MetricType.METRIC_TYPE_COUNTER;
-            case "STATE" -> com.platform.uop.proto.v1.MetricType.METRIC_TYPE_STATE;
-            case "INFO" -> com.platform.uop.proto.v1.MetricType.METRIC_TYPE_INFO;
+            case "METRIC_TYPE_GAUGE", "GAUGE" -> com.platform.uop.proto.v1.MetricType.METRIC_TYPE_GAUGE;
+            case "METRIC_TYPE_COUNTER", "COUNTER" -> com.platform.uop.proto.v1.MetricType.METRIC_TYPE_COUNTER;
+            case "METRIC_TYPE_STATE", "STATE" -> com.platform.uop.proto.v1.MetricType.METRIC_TYPE_STATE;
+            case "METRIC_TYPE_INFO", "INFO" -> com.platform.uop.proto.v1.MetricType.METRIC_TYPE_INFO;
             default -> com.platform.uop.proto.v1.MetricType.METRIC_TYPE_GAUGE;
         };
     }
 
     private com.platform.uop.proto.v1.ValueType parseValueType(String type) {
+        if (type == null) {
+            return com.platform.uop.proto.v1.ValueType.VALUE_TYPE_DOUBLE;
+        }
         return switch (type.toUpperCase()) {
-            case "DOUBLE" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_DOUBLE;
-            case "INT64" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_INT64;
-            case "UINT64" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_UINT64;
-            case "BOOL" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_BOOL;
-            case "STRING" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_STRING;
+            case "VALUE_TYPE_DOUBLE", "DOUBLE" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_DOUBLE;
+            case "VALUE_TYPE_INT64", "INT64" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_INT64;
+            case "VALUE_TYPE_UINT64", "UINT64" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_UINT64;
+            case "VALUE_TYPE_BOOL", "BOOL" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_BOOL;
+            case "VALUE_TYPE_STRING", "STRING" -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_STRING;
             default -> com.platform.uop.proto.v1.ValueType.VALUE_TYPE_DOUBLE;
         };
     }
 
     private com.platform.uop.proto.v1.ConfigurationValue toProtoConfigValue(String type, String value) {
         com.platform.uop.proto.v1.ConfigurationValue.Builder builder = com.platform.uop.proto.v1.ConfigurationValue.newBuilder();
-        switch (type.toUpperCase()) {
+        switch (type == null ? "" : type.toUpperCase()) {
             case "STRING":
             case "STRING_LIST":
                 return builder.setStringValue(value).build();

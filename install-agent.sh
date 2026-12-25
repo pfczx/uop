@@ -9,7 +9,7 @@ REGISTRATION_TOKEN=""
 INSTALL_DIR="/usr/local/bin"
 CONFIG_DIR="/etc/uop-agent"
 AGENT_USER="uop-agent"
-AGENT_VERSION="0.1.0"
+AGENT_VERSION="0.1.0-SNAPSHOT"
 DOWNLOAD_BASE="https://github.com/yourorg/uop/releases/download/v${AGENT_VERSION}"
 
 # Colors
@@ -84,7 +84,7 @@ mkdir -p "$INSTALL_DIR" "$CONFIG_DIR" "/var/lib/uop-agent" "/var/log/uop-agent"
 chown -R "$AGENT_USER:$AGENT_USER" "/var/lib/uop-agent" "/var/log/uop-agent"
 
 # Download agent JAR
-JAR_NAME="uop-agent-${AGENT_VERSION}-standalone.jar"
+JAR_NAME="uop-agent-sdk-${AGENT_VERSION}-standalone.jar"
 JAR_URL="${DOWNLOAD_BASE}/${JAR_NAME}"
 JAR_PATH="${INSTALL_DIR}/${JAR_NAME}"
 
@@ -93,7 +93,7 @@ curl -fsSL "$JAR_URL" -o "$JAR_PATH" || {
     log_error "Failed to download agent JAR"
     exit 1
 }
-chmod 644 "$JAR_PATH"
+chmod 755 "$JAR_PATH"
 
 # Create symlink
 ln -sf "$JAR_PATH" "${INSTALL_DIR}/uop-agent"
@@ -118,7 +118,7 @@ After=network.target
 Type=simple
 User=${AGENT_USER}
 Group=${AGENT_USER}
-ExecStart=${INSTALL_DIR}/uop-agent-${AGENT_VERSION}-standalone.jar --platform ${PLATFORM_URL} ${REGISTRATION_TOKEN:+--token ${REGISTRATION_TOKEN}} --config ${CONFIG_DIR}/agent.yaml
+ExecStart=${INSTALL_DIR}/uop-agent-sdk-${AGENT_VERSION}-standalone.jar --platform ${PLATFORM_URL} ${REGISTRATION_TOKEN:+--token ${REGISTRATION_TOKEN}} --config ${CONFIG_DIR}/agent.yaml
 Restart=always
 RestartSec=10
 StandardOutput=journal

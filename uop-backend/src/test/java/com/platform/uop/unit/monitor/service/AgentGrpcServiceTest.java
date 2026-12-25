@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -312,8 +313,8 @@ class AgentGrpcServiceTest {
     }
 
     @Test
-    @DisplayName("Should ignore failed descriptor applied")
-    void connect_DescriptorApplied_Failure_Ignored() throws Exception {
+    @DisplayName("Should record descriptor error when application fails")
+    void connect_DescriptorApplied_Failure_SetsError() throws Exception {
       UUID id = monitorId();
       CapturingObserver responseObserver = new CapturingObserver();
       StreamObserver<AgentMessage> requestObserver = initialize(id, responseObserver);
@@ -321,12 +322,15 @@ class AgentGrpcServiceTest {
       requestObserver.onNext(descriptorApplied(false, "1.0", "apply failed"));
 
       assertThat(responseObserver.error).isNull();
+      ArgumentCaptor<Monitor> captor = ArgumentCaptor.forClass(Monitor.class);
+      verify(monitorRepository).save(captor.capture());
+      assertThat(captor.getValue().getDescriptorError()).isEqualTo("apply failed");
       verify(observationService, never()).saveBatch(any(), any(), any());
     }
 
     @Test
-    @DisplayName("Should ignore successful descriptor applied (no persistence)")
-    void connect_DescriptorApplied_Success_Ignored() throws Exception {
+    @DisplayName("Should clear descriptor error when application succeeds")
+    void connect_DescriptorApplied_Success_ClearsError() throws Exception {
       UUID id = monitorId();
       CapturingObserver responseObserver = new CapturingObserver();
       StreamObserver<AgentMessage> requestObserver = initialize(id, responseObserver);
@@ -334,6 +338,9 @@ class AgentGrpcServiceTest {
       requestObserver.onNext(descriptorApplied(true, "1.0", null));
 
       assertThat(responseObserver.error).isNull();
+      ArgumentCaptor<Monitor> captor = ArgumentCaptor.forClass(Monitor.class);
+      verify(monitorRepository).save(captor.capture());
+      assertThat(captor.getValue().getDescriptorError()).isNull();
       verify(observationService, never()).saveBatch(any(), any(), any());
     }
 

@@ -174,9 +174,6 @@
                             <version>${project.version}</version>
                         </path>
                     </annotationProcessorPaths>
-                    <annotationProcessors>
-                        <annotationProcessor>com.platform.uop.annotation.processor.CollectorRegistryProcessor</annotationProcessor>
-                    </annotationProcessors>
                 </configuration>
             </plugin>
             <plugin>

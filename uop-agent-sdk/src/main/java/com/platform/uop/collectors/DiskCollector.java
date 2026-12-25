@@ -8,6 +8,8 @@ import com.platform.uop.agent.sdk.annotations.ConfigEntries;
 import com.platform.uop.agent.sdk.annotations.ConfigEntry;
 import com.platform.uop.agent.sdk.annotations.ConfigType;
 import com.platform.uop.agent.sdk.annotations.MetricDefinition;
+import com.platform.uop.proto.v1.ConfigurationEntry;
+import com.platform.uop.proto.v1.ConfigurationValue;
 import com.platform.uop.proto.v1.Context;
 import com.platform.uop.proto.v1.KeyValue;
 import com.platform.uop.proto.v1.MetricDescriptor;
@@ -22,6 +24,7 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -29,11 +32,6 @@ import oshi.SystemInfo;
 import oshi.software.os.FileSystem;
 import oshi.software.os.OSFileStore;
 import oshi.software.os.OperatingSystem;
-
-import com.google.protobuf.util.Timestamps;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @CollectorDefinition(
     id = "disk",
@@ -119,7 +117,54 @@ public class DiskCollector implements Collector, CollectorConfigValidator {
 
     @Override
     public List<String> validateConfig(com.platform.uop.proto.v1.MonitorDescriptor descriptor) {
-        return List.of();
+        List<String> errors = new ArrayList<>();
+        for (ConfigEntry configEntry : CONFIG_ENTRY_DEFS) {
+            String key = configEntry.key();
+            ConfigurationEntry entry = findConfigurationEntry(descriptor, key).orElse(null);
+            if (entry == null) {
+                if (configEntry.required()) {
+                    errors.add("Missing required config entry '" + key + "'");
+                }
+                continue;
+            }
+            if (!matchesConfigType(configEntry, entry)) {
+                errors.add("Config entry '" + key + "' must be of type " + configEntry.type());
+                continue;
+            }
+            ConfigurationValue value = entry.getValue();
+            switch (configEntry.type()) {
+                case DOUBLE -> {
+                    double doubleValue = value.getDoubleValue();
+                    if (doubleValue < 0.0 || doubleValue > 100.0) {
+                        errors.add("Config entry '" + key + "' must be between 0 and 100");
+                    }
+                }
+                case INT -> {
+                    if (value.getIntValue() <= 0) {
+                        errors.add("Config entry '" + key + "' must be a positive integer");
+                    }
+                }
+                case LONG -> {
+                    if (value.getUintValue() <= 0) {
+                        errors.add("Config entry '" + key + "' must be a positive integer");
+                    }
+                }
+                default -> {
+                    // STRING and STRING_LIST have no range constraints
+                }
+            }
+        }
+        return errors;
+    }
+
+    @Override
+    public Duration getInterval() {
+        return config != null ? config.interval() : Duration.ofSeconds(1);
+    }
+
+    @Override
+    public CollectorConfigValidator getValidator() {
+        return this;
     }
 
     @Override
@@ -216,31 +261,87 @@ public class DiskCollector implements Collector, CollectorConfigValidator {
     ) implements com.platform.uop.agent.sdk.CollectorConfig {}
 
     private static Set<String> parseStringList(com.platform.uop.proto.v1.MonitorDescriptor descriptor, String key) {
-        String value = descriptor.getEntriesList().stream()
-            .filter(e -> e.getKey().equals(key))
-            .findFirst()
-            .map(e -> e.getValue().getStringValue())
-            .orElse("");
-        if (value.isBlank()) return Set.of();
-        return java.util.Arrays.stream(value.split(","))
+        ConfigurationValue value = findConfigurationValue(descriptor, key);
+        if (value == null) return Set.of();
+        if (value.getValueCase() != ConfigurationValue.ValueCase.STRING_VALUE) {
+            throw new IllegalArgumentException("Config entry '" + key + "' must be a string");
+        }
+        String raw = value.getStringValue();
+        if (raw.isBlank()) return Set.of();
+        return java.util.Arrays.stream(raw.split(","))
             .map(String::trim)
             .filter(s -> !s.isEmpty())
             .collect(Collectors.toSet());
     }
 
     private static double parseDouble(com.platform.uop.proto.v1.MonitorDescriptor descriptor, String key, double defaultValue) {
-        return descriptor.getEntriesList().stream()
-            .filter(e -> e.getKey().equals(key))
-            .findFirst()
-            .map(e -> e.getValue().getDoubleValue())
-            .orElse(defaultValue);
+        ConfigurationValue value = findConfigurationValue(descriptor, key);
+        if (value == null) return defaultValue;
+        if (value.getValueCase() != ConfigurationValue.ValueCase.DOUBLE_VALUE) {
+            throw new IllegalArgumentException("Config entry '" + key + "' must be a double");
+        }
+        return value.getDoubleValue();
     }
 
     private static int parseInt(com.platform.uop.proto.v1.MonitorDescriptor descriptor, String key, int defaultValue) {
+        ConfigurationValue value = findConfigurationValue(descriptor, key);
+        if (value == null) return defaultValue;
+        if (value.getValueCase() != ConfigurationValue.ValueCase.INT_VALUE) {
+            throw new IllegalArgumentException("Config entry '" + key + "' must be an int");
+        }
+        long longValue = value.getIntValue();
+        if (longValue < Integer.MIN_VALUE || longValue > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Config entry '" + key + "' is out of int range");
+        }
+        return (int) longValue;
+    }
+
+    private static Optional<ConfigurationEntry> findConfigurationEntry(
+        com.platform.uop.proto.v1.MonitorDescriptor descriptor, String key) {
         return descriptor.getEntriesList().stream()
             .filter(e -> e.getKey().equals(key))
-            .findFirst()
-            .map(e -> (int) e.getValue().getIntValue())
-            .orElse(defaultValue);
+            .findFirst();
     }
+
+    private static ConfigurationValue findConfigurationValue(
+        com.platform.uop.proto.v1.MonitorDescriptor descriptor, String key) {
+        return findConfigurationEntry(descriptor, key)
+            .map(ConfigurationEntry::getValue)
+            .orElse(null);
+    }
+
+    private static boolean matchesConfigType(ConfigEntry configEntry, ConfigurationEntry entry) {
+        ConfigurationValue value = entry.getValue();
+        if (value == null || value.getValueCase() == ConfigurationValue.ValueCase.VALUE_NOT_SET) {
+            return false;
+        }
+        switch (configEntry.type()) {
+            case STRING:
+            case STRING_LIST:
+                return value.getValueCase() == ConfigurationValue.ValueCase.STRING_VALUE;
+            case INT:
+                return value.getValueCase() == ConfigurationValue.ValueCase.INT_VALUE;
+            case LONG:
+                return value.getValueCase() == ConfigurationValue.ValueCase.INT_VALUE
+                    || value.getValueCase() == ConfigurationValue.ValueCase.UINT_VALUE;
+            case DOUBLE:
+                return value.getValueCase() == ConfigurationValue.ValueCase.DOUBLE_VALUE;
+            case BOOL:
+                return value.getValueCase() == ConfigurationValue.ValueCase.BOOL_VALUE;
+            default:
+                return false;
+        }
+    }
+
+    private static List<ConfigEntry> extractConfigEntryDefs() {
+        List<ConfigEntry> defs = new ArrayList<>();
+        for (ConfigEntries container : DiskCollector.class.getAnnotationsByType(ConfigEntries.class)) {
+            for (ConfigEntry def : container.value()) {
+                defs.add(def);
+            }
+        }
+        return defs;
+    }
+
+    private static final List<ConfigEntry> CONFIG_ENTRY_DEFS = extractConfigEntryDefs();
 }

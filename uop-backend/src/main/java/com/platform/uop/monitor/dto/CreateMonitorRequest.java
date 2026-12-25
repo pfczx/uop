@@ -7,6 +7,6 @@ import java.util.UUID;
 
 public record CreateMonitorRequest(
     @NotBlank String name,
-    @NotNull List<String> enabledCollectors
+    @NotNull List<@NotNull @NotBlank String> enabledCollectors
 ) {
 }

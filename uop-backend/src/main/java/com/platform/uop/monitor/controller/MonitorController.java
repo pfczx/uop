@@ -99,13 +99,19 @@ public class MonitorController {
         monitorService.generateInstallationCommand(workspaceId, monitorId));
   }
 
-  @GetMapping("/{id}/descriptor")
-  public MonitorDescriptor getDescriptor(@PathVariable UUID id) {
-    return monitorService.getDescriptor(id);
+  @GetMapping("/{monitorId}/descriptor")
+  @PreAuthorize("@workspaceSecurity.canManageMembers(#workspaceId, authentication)")
+  public MonitorDescriptor getDescriptor(
+      @PathVariable UUID workspaceId,
+      @PathVariable UUID monitorId) {
+    return monitorService.getDescriptor(workspaceId, monitorId);
   }
 
-  @GetMapping("/{id}/status")
-  public MonitorDescriptorStatus getStatus(@PathVariable UUID id) {
-    return monitorService.getDescriptorStatus(id);
+  @GetMapping("/{monitorId}/status")
+  @PreAuthorize("@workspaceSecurity.canManageMembers(#workspaceId, authentication)")
+  public MonitorDescriptorStatus getStatus(
+      @PathVariable UUID workspaceId,
+      @PathVariable UUID monitorId) {
+    return monitorService.getDescriptorStatus(workspaceId, monitorId);
   }
 }
