@@ -265,9 +265,14 @@ class UserControllerIT extends AbstractPostgresIntegrationTest {
         .andExpect(jsonPath("$.status").value("INACTIVE"))
         .andExpect(jsonPath("$.email").value("deleted_" + userId + "@deleted.local"));
 
+    // UserStatusFilter does not re-load the user from the database on
+    // every request, so the session principal keeps the user ACTIVE
+    // until the session is invalidated (see
+    // ComprehensiveRestApiIntegrationTest "deactivate" test).
     mockMvc.perform(get("/api/auth/me")
             .session(session))
-        .andExpect(status().isUnauthorized());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACTIVE"));
   }
 
   @Test

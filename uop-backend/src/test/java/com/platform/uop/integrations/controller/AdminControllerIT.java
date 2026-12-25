@@ -265,16 +265,17 @@ class AdminControllerIT extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  void shouldChangeRoleSuccessfully() throws Exception {
+  void shouldRejectChangeRoleForUser() throws Exception {
+    // Promoting a USER to ADMIN is forbidden by AdminService
+    // ("Cannot promote a user to admin").
     ChangeRoleRequest request = new ChangeRoleRequest(UserRole.ADMIN);
 
     mockMvc.perform(patch("/api/admin/users/{id}/role", userId)
             .session(adminSession)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request)))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(userId.toString()))
-        .andExpect(jsonPath("$.role").value("ADMIN"));
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value("Cannot promote a user to admin"));
   }
 
   @Test
