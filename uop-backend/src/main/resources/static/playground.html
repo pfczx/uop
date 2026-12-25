@@ -555,11 +555,11 @@
       });
       await step('Send observation', async () => {
         assert(monitorId, 'no monitor');
-        const r = await api('POST', '/observations/send', {monitorId, metric: 'selftest.metric', value: '1.5'});
+        const r = await api('POST', '/observations/send', {monitorId, metric: 'disk.usage_percent', value: '1.5'});
         assert(r.ok && r.data.savedCount >= 1, 'observation not saved');
       });
       await step('Bulk observations', async () => {
-        const r = await api('POST', '/observations/bulk', {monitorId, batches: '1', observationsPerBatch: '5', metric: 'selftest.bulk', mode: 'random', minValue: '0', maxValue: '10'});
+        const r = await api('POST', '/observations/bulk', {monitorId, batches: '1', observationsPerBatch: '5', metric: 'disk.usage_percent', mode: 'random', minValue: '0', maxValue: '10'});
         assert(r.ok && r.data.totalObservations === 5, 'bulk count mismatch');
       });
       await step('List observations', async () => {

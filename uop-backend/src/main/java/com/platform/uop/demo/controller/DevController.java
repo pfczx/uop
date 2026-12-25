@@ -477,10 +477,10 @@ public class DevController {
 
     String userDir = System.getProperty("user.dir");
     List<Path> directories = List.of(
-        Path.of("uop-agent", "target"),
-        Path.of("..", "uop-agent", "target"),
-        Path.of(userDir, "uop-agent", "target"),
-        Path.of(userDir, "..", "uop-agent", "target"));
+        Path.of("uop-agent-sdk", "target"),
+        Path.of("..", "uop-agent-sdk", "target"),
+        Path.of(userDir, "uop-agent-sdk", "target"),
+        Path.of(userDir, "..", "uop-agent-sdk", "target"));
 
     for (Path directory : directories) {
       if (!Files.isDirectory(directory)) {
@@ -488,8 +488,7 @@ public class DevController {
       }
       try (Stream<Path> files = Files.list(directory)) {
         var jar = files
-            .filter(path -> path.getFileName().toString().startsWith("uop-agent-"))
-            .filter(path -> path.getFileName().toString().endsWith(".jar"))
+            .filter(path -> path.getFileName().toString().endsWith("-standalone.jar"))
             .filter(path -> !path.getFileName().toString().contains("original"))
             .max(Comparator.comparing(path -> path.getFileName().toString()));
         if (jar.isPresent()) {
@@ -502,7 +501,7 @@ public class DevController {
 
     throw new ResponseStatusException(
         HttpStatus.BAD_REQUEST,
-        "Agent jar not found. Build it with: ./mvnw -pl uop-agent -am package -DskipTests");
+        "Agent jar not found. Build it with: ./mvnw -pl uop-agent-sdk -am package -DskipTests -Pstandalone");
   }
 
   private static MonitorDescriptor diskMonitorDescriptor(String name) {

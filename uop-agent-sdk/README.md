@@ -4,9 +4,8 @@ Core SDK for building monitoring agents that connect to the UOP platform via gRP
 
 ## Modules
 
-- `uop-agent-sdk` - Core SDK (this module)
-- `uop-agent-collectors` - Built-in collectors (disk, network, process, etc.)
-- `uop-agent` - Launcher executable (fat JAR with install scripts)
+- `uop-agent-sdk` - Core SDK, built-in collectors and launcher (all in this module since the `uop-agent` / `uop-agent-collectors` modules were merged into it)
+- Fat JAR (agent launcher): `./mvnw -pl uop-agent-sdk -am package -DskipTests -Pstandalone` → `uop-agent-sdk/target/uop-agent-sdk-<version>-standalone.jar`
 
 ## Features
 

@@ -12,7 +12,7 @@ if [ -f .env ]; then
   set +a
 fi
 
-docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.dev.yml up -d --build
 
 echo ""
 echo "Dev containers started (postgres + backend in dev mode)."
