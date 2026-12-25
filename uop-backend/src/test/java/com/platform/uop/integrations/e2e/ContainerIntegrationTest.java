@@ -213,7 +213,7 @@ class ContainerIntegrationTest {
     @Test
     void containerSetup_workspaceMembersCanBeManaged() {
         // Create another user
-        CreateUserRequest userRequest = new CreateUserRequest("member@container.test", "pass123");
+        CreateUserRequest userRequest = new CreateUserRequest("member@container.test", "pass1234");
         Response userResponse = given()
             .header("Cookie", adminSessionCookie)
             .contentType(ContentType.JSON)
