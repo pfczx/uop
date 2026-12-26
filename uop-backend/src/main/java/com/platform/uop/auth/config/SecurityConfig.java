@@ -64,6 +64,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/**").permitAll();
             if (dev) {
                 auth.requestMatchers("/api/dev/**").permitAll()
+                    .requestMatchers("/webjars/**").permitAll()
                     .requestMatchers("/playground.html", "/favicon.ico", "/css/**", "/js/**", "/images/**").permitAll()
                     .requestMatchers("/ui/**").permitAll();
             } else {

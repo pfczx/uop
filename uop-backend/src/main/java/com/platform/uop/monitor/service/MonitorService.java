@@ -3,6 +3,7 @@ package com.platform.uop.monitor.service;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -65,6 +66,13 @@ public class MonitorService {
     monitor = monitorRepository.save(monitor);
 
     return MonitorResponse.from(monitor);
+  }
+
+  public List<MonitorResponse> findByWorkspace(UUID workspaceId) {
+    getWorkspace(workspaceId);
+    return monitorRepository.findAllByWorkspaceId(workspaceId).stream()
+        .map(MonitorResponse::from)
+        .toList();
   }
 
   public MonitorResponse update(

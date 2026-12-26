@@ -254,6 +254,8 @@ class MonitorControllerTest {
         UUID.randomUUID(),
         WORKSPACE_ID,
         "A test monitor",
+        "A test monitor",
+        true,
         Instant.now(),
         Instant.now());
   }

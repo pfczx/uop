@@ -11,7 +11,64 @@
 <div th:replace="~{ui/fragments :: sidebar}"></div>
 <main>
   <h1>Workspaces</h1>
-  <p>Workspaces (Phase 3).</p>
+
+  <section class="card">
+    <h2>Create workspace</h2>
+    <form id="create-workspace-form" onsubmit="return createWorkspace(event)">
+      <input type="text" id="ws-name" placeholder="Name"/>
+      <input type="text" id="ws-description" placeholder="Description (optional)"/>
+      <button type="submit">Create</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Workspaces</h2>
+    <div id="workspace-list">Loading...</div>
+  </section>
 </main>
+<script>
+function createWorkspace(event) {
+  event.preventDefault();
+  var name = document.getElementById('ws-name').value;
+  var description = document.getElementById('ws-description').value;
+  fetch('/api/workspaces', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ name: name, description: description })
+  })
+    .then(function (r) {
+      if (!r.ok) { alert('Create failed: ' + r.status); return; }
+      document.getElementById('create-workspace-form').reset();
+      loadWorkspaces();
+    })
+    .catch(function () { alert('Create failed'); });
+  return false;
+}
+
+function loadWorkspaces() {
+  var box = document.getElementById('workspace-list');
+  fetch('/api/workspaces', { credentials: 'same-origin' })
+    .then(function (r) { if (!r.ok) { box.textContent = 'Failed to load workspaces'; return; } return r.json(); })
+    .then(function (list) {
+      if (!list || list.length === 0) { box.innerHTML = '<p>No workspaces.</p>'; return; }
+      var html = '<table><thead><tr><th>Name</th><th>Description</th><th></th></tr></thead><tbody>';
+      list.forEach(function (w) {
+        html += '<tr><td>' + escapeHtml(w.name) + '</td><td>' + escapeHtml(w.description || '') + '</td>'
+          + '<td><a href="/ui/monitors?ws=' + encodeURIComponent(w.id) + '">Monitors</a></td></tr>';
+      });
+      html += '</tbody></table>';
+      box.innerHTML = html;
+    })
+    .catch(function () { box.textContent = 'Failed to load workspaces'; });
+}
+
+function escapeHtml(s) {
+  if (s == null) { return ''; }
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+loadWorkspaces();
+</script>
 </body>
 </html>

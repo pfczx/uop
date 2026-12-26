@@ -32,6 +32,12 @@ public class MonitorController {
     return registry.getAll();
   }
 
+  @GetMapping
+  @PreAuthorize("@workspaceSecurity.canManageMembers(#workspaceId, authentication)")
+  public List<MonitorResponse> findByWorkspace(@PathVariable UUID workspaceId) {
+    return monitorService.findByWorkspace(workspaceId);
+  }
+
   @PostMapping
   @PreAuthorize("@workspaceSecurity.canManageMembers(#workspaceId, authentication)")
   public ResponseEntity<MonitorResponse> create(

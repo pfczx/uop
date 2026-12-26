@@ -2,17 +2,22 @@
   --bg: #ffffff;
   --text: #000000;
   --border: #cccccc;
+  --card-bg: #ffffff;
+  --muted: #666666;
 }
 
 [data-theme="dark"] {
   --bg: #111111;
   --text: #eeeeee;
   --border: #555555;
+  --card-bg: #1a1a1a;
+  --muted: #aaaaaa;
 }
 
 body {
   background: var(--bg);
   color: var(--text);
+  font-family: sans-serif;
 }
 
 .sidebar {
@@ -29,4 +34,40 @@ body {
 
 main {
   padding: 1em;
+}
+
+h1, h2 {
+  margin-top: 0.5em;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1em;
+  margin-bottom: 1em;
+  background: var(--card-bg);
+}
+
+input, select, button, textarea {
+  padding: 0.4em;
+  margin: 0.25em 0.5em 0.25em 0;
+}
+
+button {
+  cursor: pointer;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th, td {
+  border: 1px solid var(--border);
+  padding: 0.4em;
+  text-align: left;
+}
+
+th {
+  background: var(--card-bg);
 }

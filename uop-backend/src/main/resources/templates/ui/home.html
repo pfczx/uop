@@ -11,12 +11,24 @@
 <div th:replace="~{ui/fragments :: sidebar}"></div>
 <main>
   <h1>Home</h1>
-  <p>Welcome to UOP. Login below.</p>
-  <form id="login-form" onsubmit="return login(event)">
-    <input type="email" id="email" placeholder="Email"/>
-    <input type="password" id="password" placeholder="Password"/>
-    <button type="submit">Login</button>
-  </form>
+
+  <div id="login-box">
+    <p>Login below.</p>
+    <form id="login-form" onsubmit="return login(event)">
+      <input type="email" id="email" placeholder="Email"/>
+      <input type="password" id="password" placeholder="Password"/>
+      <button type="submit">Login</button>
+    </form>
+  </div>
+
+  <div id="welcome-box" style="display:none;">
+    <p id="welcome-text"></p>
+    <p>
+      <a href="/ui/workspaces">Workspaces</a> |
+      <a href="/ui/monitors">Monitors</a>
+    </p>
+    <button type="button" onclick="logout()">Logout</button>
+  </div>
 </main>
 <script>
 function login(event) {
@@ -24,10 +36,38 @@ function login(event) {
   var email = document.getElementById('email').value;
   var password = document.getElementById('password').value;
   fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ email: email, password: password }) })
-    .then(function (r) { if (r.ok) { location.reload(); } else { alert('Login failed'); } })
+    .then(function (r) { if (r.ok) { loadUser(); } else { alert('Login failed'); } })
     .catch(function () { alert('Login failed'); });
   return false;
 }
+
+function loadUser() {
+  fetch('/api/auth/me', { credentials: 'same-origin' })
+    .then(function (r) {
+      if (!r.ok) { showLogin(); return; }
+      return r.json();
+    })
+    .then(function (u) {
+      if (u == null) { showLogin(); return; }
+      document.getElementById('login-box').style.display = 'none';
+      document.getElementById('welcome-box').style.display = 'block';
+      document.getElementById('welcome-text').textContent = 'Welcome, ' + (u.email || 'user');
+    })
+    .catch(function () { showLogin(); });
+}
+
+function showLogin() {
+  document.getElementById('welcome-box').style.display = 'none';
+  document.getElementById('login-box').style.display = 'block';
+}
+
+function logout() {
+  fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+    .then(function () { location.reload(); })
+    .catch(function () { location.reload(); });
+}
+
+loadUser();
 </script>
 </body>
 </html>

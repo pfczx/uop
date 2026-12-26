@@ -13,6 +13,11 @@ public class UiController {
 		return "ui/home";
 	}
 
+	@GetMapping("/ui/home")
+	public String homeAlias() {
+		return "ui/home";
+	}
+
 	@GetMapping("/ui/workspaces")
 	public String workspaces() {
 		return "ui/workspaces";

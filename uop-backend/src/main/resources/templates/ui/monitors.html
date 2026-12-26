@@ -11,7 +11,128 @@
 <div th:replace="~{ui/fragments :: sidebar}"></div>
 <main>
   <h1>Monitors</h1>
-  <p>Monitors (Phase 3).</p>
+
+  <section class="card">
+    <h2>Workspace</h2>
+    <select id="workspace-select" onchange="onWorkspaceChange()">
+      <option value="">Select workspace</option>
+    </select>
+  </section>
+
+  <section class="card" id="create-monitor-card" style="display:none;">
+    <h2>Create monitor</h2>
+    <form id="create-monitor-form" onsubmit="return createMonitor(event)">
+      <input type="text" id="monitor-name" placeholder="Monitor name"/>
+      <div id="collector-options"></div>
+      <button type="submit">Create</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Monitors</h2>
+    <div id="monitor-list">Select a workspace.</div>
+  </section>
 </main>
+<script>
+function onWorkspaceChange() {
+  var ws = document.getElementById('workspace-select').value;
+  document.getElementById('create-monitor-card').style.display = ws ? 'block' : 'none';
+  loadCollectors(ws);
+  loadMonitors(ws);
+}
+
+function escapeHtml(s) {
+  if (s == null) { return ''; }
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function loadWorkspaces() {
+  fetch('/api/workspaces', { credentials: 'same-origin' })
+    .then(function (r) { if (!r.ok) { return []; } return r.json(); })
+    .then(function (list) {
+      var select = document.getElementById('workspace-select');
+      var current = new URLSearchParams(window.location.search).get('ws');
+      (list || []).forEach(function (w) {
+        var opt = document.createElement('option');
+        opt.value = w.id;
+        opt.textContent = w.name;
+        select.appendChild(opt);
+      });
+      if (current) {
+        select.value = current;
+        onWorkspaceChange();
+      }
+    });
+}
+
+function loadCollectors(ws) {
+  var box = document.getElementById('collector-options');
+  if (!ws) { box.innerHTML = ''; return; }
+  fetch('/api/v1/workspaces/' + encodeURIComponent(ws) + '/monitors/collectors/registry', { credentials: 'same-origin' })
+    .then(function (r) { if (!r.ok) { box.innerHTML = 'Failed to load collectors'; return; } return r.json(); })
+    .then(function (defs) {
+      var html = '';
+      (defs || []).forEach(function (d) {
+        html += '<label><input type="checkbox" class="collector" value="' + escapeHtml(d.id) + '"/> ' + escapeHtml(d.displayName || d.id) + '</label><br/>';
+      });
+      box.innerHTML = html || '<p>No collectors available.</p>';
+    })
+    .catch(function () { box.innerHTML = 'Failed to load collectors'; });
+}
+
+function loadMonitors(ws) {
+  var box = document.getElementById('monitor-list');
+  if (!ws) { box.textContent = 'Select a workspace.'; return; }
+  fetch('/api/v1/workspaces/' + encodeURIComponent(ws) + '/monitors', { credentials: 'same-origin' })
+    .then(function (r) { if (!r.ok) { box.textContent = 'Failed to load monitors'; return; } return r.json(); })
+    .then(function (list) {
+      if (!list || list.length === 0) { box.innerHTML = '<p>No monitors.</p>'; return; }
+      var html = '<table><thead><tr><th>Name</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
+      list.forEach(function (m) {
+        var status = m.active ? 'active' : 'inactive';
+        var action = m.active
+          ? '<button onclick="setActive(\'' + encodeURIComponent(ws) + '\', \'' + encodeURIComponent(m.id) + '\', false)">Deactivate</button>'
+          : '<button onclick="setActive(\'' + encodeURIComponent(ws) + '\', \'' + encodeURIComponent(m.id) + '\', true)">Activate</button>';
+        html += '<tr><td>' + escapeHtml(m.name || m.description) + '</td><td>' + escapeHtml(m.description || '') + '</td>'
+          + '<td>' + escapeHtml(status) + '</td><td>' + action + '</td></tr>';
+      });
+      html += '</tbody></table>';
+      box.innerHTML = html;
+    })
+    .catch(function () { box.textContent = 'Failed to load monitors'; });
+}
+
+function setActive(ws, id, activate) {
+  var url = '/api/v1/workspaces/' + encodeURIComponent(ws) + '/monitors/' + encodeURIComponent(id)
+    + (activate ? '/active' : '/inactive');
+  fetch(url, { method: 'PATCH', credentials: 'same-origin' })
+    .then(function (r) { if (!r.ok) { alert('Failed to update monitor'); return; } loadMonitors(ws); })
+    .catch(function () { alert('Failed to update monitor'); });
+}
+
+function createMonitor(event) {
+  event.preventDefault();
+  var ws = document.getElementById('workspace-select').value;
+  var name = document.getElementById('monitor-name').value;
+  var boxes = document.querySelectorAll('#collector-options .collector');
+  var enabled = [];
+  boxes.forEach(function (b) { if (b.checked) { enabled.push(b.value); } });
+  fetch('/api/v1/workspaces/' + encodeURIComponent(ws) + '/monitors', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ name: name, enabledCollectors: enabled })
+  })
+    .then(function (r) {
+      if (!r.ok) { alert('Create failed: ' + r.status); return; }
+      document.getElementById('create-monitor-form').reset();
+      loadMonitors(ws);
+    })
+    .catch(function () { alert('Create failed'); });
+  return false;
+}
+
+loadWorkspaces();
+</script>
 </body>
 </html>
