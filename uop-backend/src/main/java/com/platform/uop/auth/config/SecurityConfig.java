@@ -75,6 +75,7 @@ public class SecurityConfig {
                 .requestMatchers("/ui/**", "/ui/styles.css", "/ui/theme.js").permitAll()
                 .requestMatchers("/webjars/**").permitAll()
                 .requestMatchers("/install-agent.sh").permitAll()
+                .requestMatchers("/uninstall-agent.sh").permitAll()
                 // Agent jar download: the controller authenticates via a
                 // registration token (fresh machine onboarding) or a
                 // manager session itself.

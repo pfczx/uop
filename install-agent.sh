@@ -84,6 +84,56 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 
+# Check for Java 21+ (required to run the agent)
+JAVA_CMD=""
+if command -v java &>/dev/null; then
+    JAVA_VERSION=$(java -version 2>&1 | head -1 | grep -oE '[0-9]+\.[0-9]+' | head -1)
+    if [[ -n "$JAVA_VERSION" ]] && [[ "$JAVA_VERSION" =~ ^21\.[0-9]+$ ]]; then
+        JAVA_CMD="java"
+    fi
+fi
+
+if [[ -z "$JAVA_CMD" ]]; then
+    log_warn "Java 21+ is required to run the UOP agent but was not found."
+    read -p "Install Java 21 now? (y/n) " -n 1 -r
+    echo
+    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        log_error "Java 21 is required. Install it manually and re-run this installer."
+        exit 1
+    fi
+
+    # Download Adoptium Temurin JRE 21 tarball (no package manager needed)
+    JAVA_INSTALL_DIR="/opt/uop-agent-jre"
+    case "$ARCH" in
+        amd64) ADOPTIUM_ARCH="x64" ;;
+        arm64) ADOPTIUM_ARCH="aarch64" ;;
+        *) log_error "Unsupported architecture for Adoptium JRE: $ARCH"; exit 1 ;;
+    esac
+
+    # NOTE: Update this version when a newer Temurin 21 release is available
+    ADOPTIUM_VERSION="jdk-21.0.5%2B11"
+    ADOPTIUM_FILE="OpenJDK21U-jre_${ADOPTIUM_ARCH}_linux_hotspot_21.0.5_11.tar.gz"
+    ADOPTIUM_URL="https://github.com/adoptium/temurin21-binaries/releases/download/${ADOPTIUM_VERSION}/${ADOPTIUM_FILE}"
+
+    log_info "Downloading Adoptium JRE 21 from ${ADOPTIUM_URL}..."
+    mkdir -p "$JAVA_INSTALL_DIR"
+    curl -fsSL "$ADOPTIUM_URL" -o "/tmp/${ADOPTIUM_FILE}" || {
+        log_error "Failed to download Adoptium JRE tarball"
+        exit 1
+    }
+
+    log_info "Extracting JRE to ${JAVA_INSTALL_DIR}..."
+    tar -xzf "/tmp/${ADOPTIUM_FILE}" -C "$JAVA_INSTALL_DIR" --strip-components=1 || {
+        log_error "Failed to extract JRE tarball"
+        exit 1
+    }
+    rm -f "/tmp/${ADOPTIUM_FILE}"
+
+    JAVA_CMD="${JAVA_INSTALL_DIR}/bin/java"
+    log_info "Java 21 installed at ${JAVA_CMD}"
+fi
+log_info "Using Java: $JAVA_CMD ($("$JAVA_CMD" -version 2>&1 | head -1))"
+
 # Create agent user
 if ! id "$AGENT_USER" &>/dev/null; then
     log_info "Creating user: $AGENT_USER"
@@ -133,7 +183,7 @@ After=network.target
 Type=simple
 User=${AGENT_USER}
 Group=${AGENT_USER}
-ExecStart=/usr/bin/java -jar ${INSTALL_DIR}/uop-agent-sdk-${AGENT_VERSION}-standalone.jar --platform ${PLATFORM_URL} ${REGISTRATION_TOKEN:+--token ${REGISTRATION_TOKEN}} --config ${CONFIG_DIR}/agent.yaml
+ExecStart=${JAVA_CMD} -jar ${INSTALL_DIR}/uop-agent-sdk-${AGENT_VERSION}-standalone.jar --platform ${PLATFORM_URL} ${REGISTRATION_TOKEN:+--token ${REGISTRATION_TOKEN}} --config ${CONFIG_DIR}/agent.yaml
 Restart=always
 RestartSec=10
 StandardOutput=journal

@@ -45,6 +45,20 @@ if [[ -f /etc/systemd/system/uop-agent.service ]]; then
     systemctl daemon-reload
 fi
 
+# Remove bundled Java (Adoptium JRE) if present
+JAVA_INSTALL_DIR="/opt/uop-agent-jre"
+if [[ -d "${JAVA_INSTALL_DIR}" ]]; then
+    log_warn "Bundled Java 21 found at ${JAVA_INSTALL_DIR}"
+    read -p "Remove bundled Java 21 as well? (y/n) " -n 1 -r
+    echo
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        log_info "Removing bundled Java 21..."
+        rm -rf "${JAVA_INSTALL_DIR}"
+    else
+        log_info "Keeping bundled Java 21 at ${JAVA_INSTALL_DIR}"
+    fi
+fi
+
 # Remove binary and symlink
 if [[ -f "${INSTALL_DIR}/uop-agent" ]]; then
     log_info "Removing agent binary..."

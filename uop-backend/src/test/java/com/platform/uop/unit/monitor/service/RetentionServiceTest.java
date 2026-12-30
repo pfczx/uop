@@ -20,6 +20,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
 import com.platform.uop.monitor.dto.RetentionPolicyResponse;
 import com.platform.uop.monitor.entity.Monitor;
 import com.platform.uop.monitor.service.RetentionService;
@@ -39,6 +42,9 @@ class RetentionServiceTest {
 
   @Mock
   private MonitorRepository monitorRepository;
+
+  @Mock
+  private PlatformTransactionManager transactionManager;
 
   @InjectMocks
   private RetentionService retentionService;

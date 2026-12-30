@@ -187,6 +187,7 @@
                 <directory>${project.basedir}/..</directory>
                 <includes>
                     <include>install-agent.sh</include>
+                    <include>uninstall-agent.sh</include>
                 </includes>
                 <targetPath>static</targetPath>
             </resource>

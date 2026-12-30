@@ -179,6 +179,7 @@ const UOP = {
 
   /**
    * Renders telemetry cards into `container`.
+   * Groups metrics by collector (derived from metric name prefix before first dot).
    * Returns the number of cards rendered.
    */
   renderMetricCards(container, descriptorView, observations) {
@@ -186,39 +187,62 @@ const UOP = {
     const meta = UOP.metricMetaFromEntries(descriptorView && descriptorView.entries);
     const obs = observations || [];
 
+    // Group metrics by collector (name prefix before first dot).
+    const byCollector = new Map();
+    metrics.forEach((metric) => {
+      const collector = metric.name.indexOf('.') > 0
+        ? metric.name.substring(0, metric.name.indexOf('.'))
+        : 'other';
+      if (!byCollector.has(collector)) byCollector.set(collector, []);
+      byCollector.get(collector).push(metric);
+    });
+
     let html = '';
     let count = 0;
 
-    metrics.forEach((metric) => {
-      const m = meta[metric.name] || {};
-      const groupKey = m.defaultGroupBy || (m.demandedContext && m.demandedContext[0]) || null;
-      const rows = obs.filter((o) => o.metric === metric.name);
+    byCollector.forEach((collectorMetrics, collector) => {
+      const dispName = collector.charAt(0).toUpperCase() + collector.slice(1);
+      html += '<div class="collector-group">';
+      html += '<div class="collector-header">';
+      html += '<span class="collector-name">' + UOP.esc(dispName) + '</span>';
+      html += '<span class="collector-count">' + collectorMetrics.length + ' metric' + (collectorMetrics.length !== 1 ? 's' : '') + '</span>';
+      html += '</div>';
+      html += '<div class="collector-cards">';
 
-      // Group observations by the group-by context value.
-      let groups;
-      if (groupKey) {
-        const byValue = new Map();
-        rows.forEach((o) => {
-          const key = (o.context && o.context[groupKey]) || '';
-          if (!byValue.has(key)) byValue.set(key, []);
-          byValue.get(key).push(o);
+      collectorMetrics.forEach((metric) => {
+        const m = meta[metric.name] || {};
+        const groupKey = m.defaultGroupBy || (m.demandedContext && m.demandedContext[0]) || null;
+        const rows = obs.filter((o) => o.metric === metric.name);
+
+        // Group observations by the group-by context value.
+        let groups;
+        if (groupKey) {
+          const byValue = new Map();
+          rows.forEach((o) => {
+            const key = (o.context && o.context[groupKey]) || '';
+            if (!byValue.has(key)) byValue.set(key, []);
+            byValue.get(key).push(o);
+          });
+          groups = [...byValue.entries()];
+        } else {
+          groups = rows.length ? [['', rows]] : [];
+        }
+
+        if (!groups.length) {
+          // No data yet: still show one placeholder card per metric.
+          html += UOP._metricCard(metric, null, null, groupKey ? '(no data)' : '');
+          count += 1;
+          return;
+        }
+
+        groups.forEach(([groupValue, groupRows]) => {
+          html += UOP._metricCard(metric, groupRows, groupValue, groupKey);
+          count += 1;
         });
-        groups = [...byValue.entries()];
-      } else {
-        groups = rows.length ? [['', rows]] : [];
-      }
-
-      if (!groups.length) {
-        // No data yet: still show one placeholder card per metric.
-        html += UOP._metricCard(metric, null, null, groupKey ? '(no data)' : '');
-        count += 1;
-        return;
-      }
-
-      groups.forEach(([groupValue, groupRows]) => {
-        html += UOP._metricCard(metric, groupRows, groupValue, groupKey);
-        count += 1;
       });
+
+      html += '</div>'; // collector-cards
+      html += '</div>'; // collector-group
     });
 
     container.innerHTML = html || '<div class="empty">No metrics in this monitor\'s descriptor.</div>';

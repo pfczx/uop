@@ -235,9 +235,20 @@ public class AgentSession {
     logger.info("AgentSession - Registered, monitorId={}, version={}",
         this.descriptor.getId(), this.descriptor.getVersion());
 
-    // 1. Validate all collectors
-    List<String> allErrors = new ArrayList<>();
+    // Determine which collectors are enabled for this descriptor (metrics match)
+    Set<String> metricNames = descriptor.getMetricsList().stream()
+        .map(com.platform.uop.proto.v1.MetricDescriptor::getName)
+        .collect(java.util.stream.Collectors.toSet());
+    List<Collector> enabledCollectors = new ArrayList<>();
     for (Collector c : collectors) {
+      boolean needed = c.getDescriptors().stream()
+          .anyMatch(m -> metricNames.contains(m.getName()));
+      if (needed) enabledCollectors.add(c);
+    }
+
+    // 1. Validate only enabled collectors
+    List<String> allErrors = new ArrayList<>();
+    for (Collector c : enabledCollectors) {
       CollectorConfigValidator validator = c.getValidator();
       if (validator != null && validator.supports(c)) {
         allErrors.addAll(validator.validateConfig(descriptor));
@@ -251,8 +262,8 @@ public class AgentSession {
       return; // Don't start collectors, KEEP CONNECTION OPEN
     }
 
-    // 2. Initialize collectors with parsed config
-    for (Collector c : collectors) {
+    // 2. Initialize only enabled collectors with parsed config
+    for (Collector c : enabledCollectors) {
       CollectorConfigValidator validator = c.getValidator();
       if (validator != null && validator.supports(c)) {
         CollectorConfig config = validator.parseConfig(descriptor);
@@ -260,11 +271,11 @@ public class AgentSession {
       }
     }
 
-    // 3. Start observation service
+    // 3. Start observation service with enabled collectors
     this.observationService = new ObservationService(
         this.pendingBatches,
         this.descriptor);
-    this.observationService.start(collectors, this.descriptor);
+    this.observationService.start(enabledCollectors, this.descriptor);
 
     startSenderScheduler();
 
@@ -286,9 +297,20 @@ public class AgentSession {
     }
     logger.info("AgentSession - Descriptor updated to version={}", this.descriptor.getVersion());
 
-    // 1. Validate all collectors
-    List<String> allErrors = new ArrayList<>();
+    // Determine which collectors are enabled for this descriptor (metrics match)
+    Set<String> metricNames = descriptor.getMetricsList().stream()
+        .map(com.platform.uop.proto.v1.MetricDescriptor::getName)
+        .collect(java.util.stream.Collectors.toSet());
+    List<Collector> newEnabledCollectors = new ArrayList<>();
     for (Collector c : collectors) {
+      boolean needed = c.getDescriptors().stream()
+          .anyMatch(m -> metricNames.contains(m.getName()));
+      if (needed) newEnabledCollectors.add(c);
+    }
+
+    // 1. Validate only enabled collectors
+    List<String> allErrors = new ArrayList<>();
+    for (Collector c : newEnabledCollectors) {
       CollectorConfigValidator validator = c.getValidator();
       if (validator != null && validator.supports(c)) {
         allErrors.addAll(validator.validateConfig(descriptor));
@@ -302,27 +324,14 @@ public class AgentSession {
       return; // Don't restart collectors, KEEP CONNECTION OPEN
     }
 
-    // 2. Determine which collectors should be enabled based on new descriptor
-    Set<String> metricNames = descriptor.getMetricsList().stream()
-        .map(com.platform.uop.proto.v1.MetricDescriptor::getName)
-        .collect(java.util.stream.Collectors.toSet());
-
-    List<Collector> newEnabledCollectors = new ArrayList<>();
-    for (Collector c : collectors) {
-      boolean needed = c.getDescriptors().stream()
-          .anyMatch(m -> metricNames.contains(m.getName()));
-      if (needed) newEnabledCollectors.add(c);
-    }
-
-    // 3. Stop collectors that are no longer needed
+    // 2. Stop collectors that are no longer needed
     for (Collector c : collectors) {
       if (!newEnabledCollectors.contains(c)) {
-        // Collector no longer needed - it will be stopped when ObservationService restarts
         logger.info("AgentSession - Collector {} no longer needed, will be stopped", c.collectorId());
       }
     }
 
-    // 4. Initialize/reinitialize enabled collectors with new config
+    // 3. Initialize/reinitialize enabled collectors with new config
     for (Collector c : newEnabledCollectors) {
       CollectorConfigValidator validator = c.getValidator();
       if (validator != null && validator.supports(c)) {
