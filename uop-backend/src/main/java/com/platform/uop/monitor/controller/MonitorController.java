@@ -3,6 +3,9 @@ package com.platform.uop.monitor.controller;
 import com.platform.uop.collector.CollectorRegistryService;
 import com.platform.uop.collector.model.CollectorDefinition;
 import com.platform.uop.monitor.dto.CreateMonitorRequest;
+import com.platform.uop.monitor.dto.DescriptorPatchRequest;
+import com.platform.uop.monitor.dto.DescriptorPatchResponse;
+import com.platform.uop.monitor.dto.MonitorDescriptorView;
 import com.platform.uop.observation.dto.ObservationResponse;
 import com.platform.uop.observation.entity.ObservationEntity;
 import com.platform.uop.observation.service.ObservationService;
@@ -53,7 +56,8 @@ public class MonitorController {
     MonitorDescriptor descriptor = descriptorBuilder.buildDescriptor(
         request.name(), 
         UUID.randomUUID().toString(), 
-        request.enabledCollectors());
+        request.enabledCollectors(),
+        request.collectorConfig());
 
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(monitorService.create(descriptor, workspaceId));
@@ -126,6 +130,22 @@ public class MonitorController {
       @PathVariable UUID monitorId) {
     return com.platform.uop.monitor.dto.MonitorDescriptorView
         .from(monitorService.getDescriptor(workspaceId, monitorId));
+  }
+
+  @PatchMapping("/{monitorId}/descriptor")
+  @PreAuthorize("@workspaceSecurity.canManageMembers(#workspaceId, authentication)")
+  public DescriptorPatchResponse patchDescriptor(
+      @PathVariable UUID workspaceId,
+      @PathVariable UUID monitorId,
+      @Valid @RequestBody DescriptorPatchRequest request) {
+
+    MonitorDescriptor patched = monitorService.patchDescriptor(
+        workspaceId, monitorId, request);
+
+    return new DescriptorPatchResponse(
+        monitorId,
+        "Descriptor patched",
+        MonitorDescriptorView.from(patched));
   }
 
   @GetMapping("/{monitorId}/status")

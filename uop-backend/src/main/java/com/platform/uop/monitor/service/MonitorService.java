@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.server.ResponseStatusException;
 
 import com.platform.uop.monitor.dto.CreateMonitorRequest;
+import com.platform.uop.monitor.dto.DescriptorPatchRequest;
 import com.platform.uop.monitor.dto.MonitorDescriptorStatus;
 import com.platform.uop.monitor.dto.MonitorResponse;
 import com.platform.uop.monitor.dto.RemoveMonitorRequest;
@@ -38,6 +39,7 @@ public class MonitorService {
   private final AgentCredentialService agentCredentialService;
   private final AgentConnectionService agentConnectionService;
   private final MonitorCleanupService monitorCleanupService;
+  private final DescriptorBuilder descriptorBuilder;
 
   @Value("${installer-url}")
   private String installerUrl;
@@ -102,6 +104,33 @@ public class MonitorService {
         monitor.getDescriptor());
 
     return MonitorResponse.from(monitor);
+  }
+
+  public MonitorDescriptor patchDescriptor(
+      UUID workspaceId,
+      UUID monitorId,
+      DescriptorPatchRequest request) {
+
+    getWorkspace(workspaceId);
+    Monitor monitor = getMonitor(workspaceId, monitorId);
+
+    MonitorDescriptor patched = descriptorBuilder.mergeEntries(
+        monitor.getDescriptor(),
+        request.entries() == null ? List.of() : request.entries(),
+        request.removeKeys() == null ? List.of() : request.removeKeys());
+
+    if (!patched.getId().equals(monitor.getDescriptor().getId())) {
+      throw new ResponseStatusException(
+          CONFLICT, "Monitor descriptor ID cannot be changed");
+    }
+
+    monitor.updateDescriptor(patched);
+    monitorRepository.save(monitor);
+
+    synchronizeDescriptorAfterCommit(monitor.getId(),
+        monitor.getDescriptor());
+
+    return monitor.getDescriptor();
   }
 
   public void remove(UUID workspaceId, UUID monitorId) {

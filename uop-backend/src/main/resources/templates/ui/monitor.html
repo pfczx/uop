@@ -62,9 +62,49 @@
   <!-- ===== Descriptor (contract between platform and agent) ===== -->
   <div class="card">
     <h2>Descriptor
-      <span class="hint">the contract the agent validates against</span></h2>
+      <span class="hint">the contract the agent validates against</span>
+      <button class="sm ghost" id="btn-edit-descriptor" onclick="toggleDescriptorEdit()">Edit descriptor</button>
+    </h2>
     <div id="descriptor-metrics">Loading…</div>
-    <div id="descriptor-entries" style="margin-top:14px">Loading…</div>
+
+    <!-- read-only entries -->
+    <div id="descriptor-entries-ro" style="margin-top:14px">Loading…</div>
+
+    <!-- edit view (hidden by default) -->
+    <div id="descriptor-entries-edit" style="display:none;margin-top:14px">
+      <div class="form-row" style="margin-bottom:8px">
+        <div style="flex:1 1 200px"><input type="text" id="edit-entry-key" placeholder="entry key"/></div>
+        <div style="flex:0 0 140px"><select id="edit-entry-type">
+          <option value="STRING">STRING</option>
+          <option value="INT">INT</option>
+          <option value="DOUBLE">DOUBLE</option>
+          <option value="BOOL">BOOL</option>
+          <option value="STRING_LIST">STRING_LIST</option>
+        </select></div>
+        <div style="flex:1 1 200px"><input type="text" id="edit-entry-value" placeholder="value"/></div>
+        <div><button class="sm success" onclick="addDescriptorEntry()">Add</button></div>
+      </div>
+      <table id="edit-entry-table"><thead><tr><th>Key</th><th>Type</th><th>Value</th><th>Actions</th></tr></thead><tbody></tbody></table>
+      <div class="form-row" style="margin-top:10px">
+        <button class="success" onclick="saveDescriptor()">Save changes</button>
+        <button class="secondary sm" onclick="toggleDescriptorEdit()">Cancel</button>
+        <span id="edit-descriptor-msg" style="color:var(--text-faint);font-size:12px;margin-left:10px"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Retention ===== -->
+  <div class="card">
+    <h2>Retention
+      <span class="hint">how long observations are kept</span></h2>
+    <div id="retention-view" style="margin-top:10px">Loading…</div>
+    <div id="retention-edit" style="display:none;margin-top:10px">
+      <div class="form-row">
+        <div style="flex:0 0 220px"><label>Retention days</label><input type="number" id="retention-days" min="1"/></div>
+        <div><button class="success" onclick="saveRetention()">Save</button> <button class="secondary sm" onclick="cancelRetention()">Cancel</button></div>
+        <span id="retention-msg" style="color:var(--text-faint);font-size:12px;margin-left:10px"></span>
+      </div>
+    </div>
   </div>
 </main>
 
@@ -75,6 +115,9 @@ const API = '/api/v1/workspaces/' + encodeURIComponent(WS) + '/monitors/' + enco
 let descriptorView = null;
 let refreshTimer = null;
 let agentLogTimer = null;
+let descriptorEditing = false;
+let editEntries = [];
+let retentionEditing = false;
 
 async function loadHeader() {
   const r = await UOP.api('GET', API);
@@ -137,7 +180,6 @@ async function loadTelemetry() {
 
 function renderDescriptorTables() {
   const metricsBox = document.getElementById('descriptor-metrics');
-  const entriesBox = document.getElementById('descriptor-entries');
   const metrics = descriptorView.metrics || [];
   if (!metrics.length) {
     metricsBox.innerHTML = '<div class="empty">No metrics.</div>';
@@ -153,7 +195,7 @@ function renderDescriptorTables() {
   }
   const entries = descriptorView.entries || [];
   if (!entries.length) {
-    entriesBox.innerHTML = '';
+    document.getElementById('descriptor-entries-ro').innerHTML = '';
   } else {
     let html = '<h3 style="font-size:12px;color:var(--text-muted);text-transform:uppercase;margin:0 0 8px">Configuration entries</h3>'
       + '<table><thead><tr><th>Key</th><th>Type</th><th>Value</th></tr></thead><tbody>';
@@ -162,7 +204,7 @@ function renderDescriptorTables() {
         + '<td style="color:var(--text-muted)">' + UOP.esc((e.type || '').toLowerCase().replace('_value', '')) + '</td>'
         + '<td class="mono">' + UOP.esc(e.value) + '</td></tr>';
     });
-    entriesBox.innerHTML = html + '</tbody></table>';
+    document.getElementById('descriptor-entries-ro').innerHTML = html + '</tbody></table>';
   }
 }
 
@@ -247,6 +289,169 @@ async function loadAgentLogs() {
   box.scrollTop = box.scrollHeight;
 }
 
+/* ---------- descriptor editor ---------- */
+
+function toggleDescriptorEdit() {
+  descriptorEditing = !descriptorEditing;
+  const ro = document.getElementById('descriptor-entries-ro');
+  const ed = document.getElementById('descriptor-entries-edit');
+  const btn = document.getElementById('btn-edit-descriptor');
+  if (descriptorEditing) {
+    ro.style.display = 'none';
+    ed.style.display = '';
+    btn.textContent = 'Cancel edit';
+    btn.className = 'sm danger';
+    initEditEntries();
+    renderDescriptorEdit();
+  } else {
+    ro.style.display = '';
+    ed.style.display = 'none';
+    btn.textContent = 'Edit descriptor';
+    btn.className = 'sm ghost';
+    document.getElementById('edit-descriptor-msg').textContent = '';
+  }
+}
+
+function initEditEntries() {
+  editEntries = (descriptorView && descriptorView.entries || []).map((e) => ({
+    key: e.key,
+    type: e.type,
+    value: e.value
+  }));
+}
+
+function renderDescriptorEdit() {
+  const tbody = document.querySelector('#edit-entry-table tbody');
+  tbody.innerHTML = '';
+  (editEntries || []).forEach((e, i) => {
+    tbody.innerHTML += '<tr>'
+      + '<td class="mono">' + UOP.esc(e.key) + '</td>'
+      + '<td style="color:var(--text-muted)">' + UOP.esc((e.type || '').replace('VALUE_TYPE_', '')) + '</td>'
+      + '<td>' + descriptorInput(e.type, e.value, i) + '</td>'
+      + '<td><button class="sm danger" onclick="removeDescriptorEntry(' + i + ')">Remove</button></td>'
+      + '</tr>';
+  });
+}
+
+function descriptorInput(type, value, index) {
+  const t = (type || '').toUpperCase();
+  const v = UOP.esc(value || '');
+  switch (t) {
+    case 'INT':
+      return '<input type="number" class="config-input" data-idx="' + index + '" value="' + v + '" onchange="editDescriptorValue(this, ' + index + ')"/>';
+    case 'DOUBLE':
+      return '<input type="number" step="any" class="config-input" data-idx="' + index + '" value="' + v + '" onchange="editDescriptorValue(this, ' + index + ')"/>';
+    case 'BOOL':
+      return '<select class="config-input" data-idx="' + index + '" onchange="editDescriptorValue(this, ' + index + ')">'
+        + '<option value="true"' + (v === 'true' ? ' selected' : '') + '>true</option>'
+        + '<option value="false"' + (v !== 'true' ? ' selected' : '') + '>false</option>'
+        + '</select>';
+    case 'STRING_LIST':
+      return '<textarea class="config-input" data-idx="' + index + '" rows="2" onchange="editDescriptorValue(this, ' + index + ')">' + v + '</textarea>';
+    default:
+      return '<input type="text" class="config-input" data-idx="' + index + '" value="' + v + '" onchange="editDescriptorValue(this, ' + index + ')"/>';
+  }
+}
+
+function editDescriptorValue(inp, index) {
+  editEntries[index].value = inp.value;
+}
+
+function addDescriptorEntry() {
+  const key = document.getElementById('edit-entry-key').value.trim();
+  const type = document.getElementById('edit-entry-type').value;
+  const value = document.getElementById('edit-entry-value').value.trim();
+  if (!key) { UOP.toast('Key is required', 'err'); return; }
+  if (editEntries.some((e) => e.key === key)) { UOP.toast('Key already exists', 'err'); return; }
+  editEntries.push({ key, type, value });
+  document.getElementById('edit-entry-key').value = '';
+  document.getElementById('edit-entry-value').value = '';
+  renderDescriptorEdit();
+}
+
+function removeDescriptorEntry(index) {
+  editEntries.splice(index, 1);
+  renderDescriptorEdit();
+}
+
+function configValueToProto(type, value) {
+  const t = (type || '').toUpperCase();
+  const v = value || '';
+  switch (t) {
+    case 'INT': return { intValue: parseInt(v, 10) || 0 };
+    case 'DOUBLE': return { doubleValue: parseFloat(v) || 0 };
+    case 'BOOL': return { boolValue: v === 'true' };
+    case 'STRING_LIST':
+    default: return { stringValue: v };
+  }
+}
+
+async function saveDescriptor() {
+  const btn = document.querySelector('#descriptor-entries-edit .success');
+  const original = document.getElementById('edit-descriptor-msg');
+  const originalKeys = new Set((descriptorView && descriptorView.entries || []).map((e) => e.key));
+  const newKeys = new Set(editEntries.map((e) => e.key));
+  const removeKeys = [...originalKeys].filter((k) => !newKeys.has(k));
+  const entriesToPatch = editEntries.map((e) => ({
+    key: e.key,
+    value: configValueToProto(e.type, e.value)
+  }));
+
+  btn.disabled = true;
+  original.textContent = 'Saving…';
+  const r = await UOP.api('PATCH', API + '/descriptor', { entries: entriesToPatch, removeKeys });
+  btn.disabled = false;
+  if (!r.ok) {
+    original.textContent = 'Save failed (' + r.status + ')';
+    UOP.toast('Descriptor save failed (' + r.status + ')', 'err');
+    return;
+  }
+  UOP.toast('Descriptor updated and pushed to agent', 'ok');
+  descriptorView = null;
+  toggleDescriptorEdit();
+  await loadTelemetry();
+}
+
+/* ---------- retention ---------- */
+
+async function getRetention() {
+  const box = document.getElementById('retention-view');
+  const r = await UOP.api('GET', API + '/retention');
+  if (!r.ok) {
+    box.innerHTML = '<div class="empty">Failed to load retention (' + r.status + ').</div>';
+    return;
+  }
+  const p = r.data;
+  box.innerHTML = '<p>Retention: <strong>' + UOP.esc(p.retentionDays || '—')
+    + '</strong> days' + (p.updatedAt ? ' (updated ' + UOP.relTime(p.updatedAt) + ')' : '') + '</p>'
+    + '<button class="sm ghost" onclick="toggleRetentionEdit()">Edit retention</button>';
+}
+
+function toggleRetentionEdit() {
+  retentionEditing = !retentionEditing;
+  document.getElementById('retention-view').style.display = retentionEditing ? 'none' : '';
+  document.getElementById('retention-edit').style.display = retentionEditing ? '' : 'none';
+  document.getElementById('retention-msg').textContent = '';
+}
+
+async function saveRetention() {
+  const days = document.getElementById('retention-days').value;
+  const msg = document.getElementById('retention-msg');
+  const r = await UOP.api('PUT', API + '/retention', { retentionDays: Number(days) });
+  if (!r.ok) {
+    msg.textContent = 'Save failed (' + r.status + ')';
+    return;
+  }
+  msg.textContent = 'Retention saved';
+  toggleRetentionEdit();
+  await getRetention();
+}
+
+function cancelRetention() {
+  toggleRetentionEdit();
+  document.getElementById('retention-msg').textContent = '';
+}
+
 (async function () {
   await UOP.boot('monitors');
   if (!UOP.me) { window.location.replace('/ui'); return; }
@@ -255,6 +460,7 @@ async function loadAgentLogs() {
   await loadHeader();
   loadStatus();
   await loadTelemetry();
+  await getRetention();
   refreshTimer = setInterval(function () { loadTelemetry(); loadStatus(); }, 5000);
 
   if (UOP.isDev) {

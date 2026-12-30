@@ -344,3 +344,79 @@ UOP.boot = async function (active) {
   }
   return UOP.me;
 };
+
+/* ============================================================
+   Descriptor / retention / config-editor helpers (shared)
+   ============================================================ */
+
+/** PATCH descriptor entries (+ removals) for a monitor at `apiPath`. */
+UOP.patchDescriptor = async function (apiPath, entries, removeKeys) {
+  return await UOP.api('PATCH', apiPath + '/descriptor', {
+    entries: entries || [],
+    removeKeys: removeKeys || []
+  });
+};
+
+/** GET retention policy for a monitor at `apiPath`. */
+UOP.getRetention = async function (apiPath) {
+  return await UOP.api('GET', apiPath + '/retention');
+};
+
+/** PUT retention policy for a monitor at `apiPath`. */
+UOP.putRetention = async function (apiPath, days) {
+  return await UOP.api('PUT', apiPath + '/retention', { retentionDays: days });
+};
+
+/** Build HTML inputs for a single config definition (type-aware). */
+UOP.configInputHtml = function (cfg) {
+  const type = (cfg.type || '').toUpperCase();
+  const def = cfg.defaultValue || '';
+  const key = UOP.esc(cfg.key);
+  switch (type) {
+    case 'BOOL':
+      return '<select class="config-input" data-key="' + key + '">'
+        + '<option value="true"' + (def === 'true' ? ' selected' : '') + '>true</option>'
+        + '<option value="false"' + (def === 'false' ? ' selected' : '') + '>false</option>'
+        + '</select>';
+    case 'STRING_LIST':
+      return '<textarea class="config-input" data-key="' + key + '" rows="2">' + UOP.esc(def) + '</textarea>';
+    case 'INT':
+      return '<input type="number" class="config-input" data-key="' + key + '" value="' + UOP.esc(def) + '"/>';
+    case 'DOUBLE':
+      return '<input type="number" step="any" class="config-input" data-key="' + key + '" value="' + UOP.esc(def) + '"/>';
+    default:
+      return '<input type="text" class="config-input" data-key="' + key + '" value="' + UOP.esc(def) + '"/>';
+  }
+};
+
+/** Render the full config editor block for one collector. */
+UOP.renderCollectorConfig = function (c) {
+  const config = c.config || [];
+  if (!config.length) return '';
+  let html = '<div class="config-fields" style="display:none;margin-top:6px;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg-inset)">';
+  config.forEach((cfg) => {
+    const required = cfg.required ? ' <span class="req" style="color:var(--red);font-weight:bold">*</span>' : '';
+    html += '<div class="config-field" style="margin:6px 0">'
+      + '<label style="display:flex;flex-direction:column;gap:2px">'
+      + UOP.esc(cfg.key) + required
+      + '<span class="sub" style="color:var(--text-faint);font-size:11px">' + UOP.esc(cfg.type) + ' · ' + UOP.esc(cfg.description || '') + '</span>'
+      + UOP.configInputHtml(cfg)
+      + '</label></div>';
+  });
+  html += '</div>';
+  return html;
+};
+
+/** Collect collectorConfig from checked collector blocks in the DOM. */
+UOP.collectCollectorConfig = function () {
+  const collectorConfig = {};
+  document.querySelectorAll('.collector-cb:checked').forEach((b) => {
+    const block = b.closest('.collector-block');
+    const cfg = {};
+    block.querySelectorAll('.config-input').forEach((inp) => {
+      cfg[inp.dataset.key] = inp.value;
+    });
+    collectorConfig[b.value] = cfg;
+  });
+  return collectorConfig;
+};

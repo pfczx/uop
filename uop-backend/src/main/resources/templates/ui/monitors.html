@@ -95,16 +95,24 @@ async function loadCollectors(ws) {
   let html = '<div class="check-list">';
   collectors.forEach((c) => {
     const metrics = (c.metrics || []).map((m) => m.name).join(', ');
-    const config = (c.config || []).map((k) => k.key).join(', ');
-    html += '<label><input type="checkbox" class="collector-cb" value="' + UOP.esc(c.id) + '"/>'
-      + '<span><strong>' + UOP.esc(c.displayName || c.id) + '</strong>'
+    html += '<div class="collector-block" data-id="' + UOP.esc(c.id) + '">'
+      + '<label class="collector-label"><input type="checkbox" class="collector-cb" value="' + UOP.esc(c.id) + '"/>'
+      + '<strong>' + UOP.esc(c.displayName || c.id) + '</strong>'
       + '<span class="sub">id: ' + UOP.esc(c.id) + '</span>'
       + (metrics ? '<span class="sub">metrics: ' + UOP.esc(metrics) + '</span>' : '')
-      + (config ? '<span class="sub">config: ' + UOP.esc(config) + '</span>' : '')
-      + '</span></label>';
+      + '</label>'
+      + UOP.renderCollectorConfig(c)
+      + '</div>';
   });
   html += '</div>';
   box.innerHTML = html;
+  box.querySelectorAll('.collector-cb').forEach((cb) => {
+    cb.addEventListener('change', (e) => {
+      const block = e.target.closest('.collector-block');
+      const fields = block.querySelector('.config-fields');
+      if (fields) fields.style.display = e.target.checked ? '' : 'none';
+    });
+  });
 }
 
 async function loadMonitors(ws) {
@@ -170,10 +178,11 @@ async function createMonitor(event) {
   const name = document.getElementById('monitor-name').value;
   const enabled = [];
   document.querySelectorAll('.collector-cb:checked').forEach((b) => enabled.push(b.value));
+  const collectorConfig = UOP.collectCollectorConfig();
   if (!enabled.length) { UOP.toast('Select at least one collector', 'err'); return false; }
   const r = await UOP.api('POST',
     '/api/v1/workspaces/' + encodeURIComponent(ws) + '/monitors',
-    { name, enabledCollectors: enabled });
+    { name, enabledCollectors: enabled, collectorConfig });
   if (!r.ok) {
     UOP.toast((r.data && r.data.message) || 'Create failed (' + r.status + ')', 'err');
     return false;
@@ -181,6 +190,7 @@ async function createMonitor(event) {
   UOP.toast('Monitor created', 'ok');
   document.getElementById('monitor-name').value = '';
   document.querySelectorAll('.collector-cb:checked').forEach((b) => { b.checked = false; });
+  document.querySelectorAll('.config-fields').forEach((f) => { f.style.display = 'none'; });
   loadMonitors(ws);
   return false;
 }

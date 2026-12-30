@@ -20,4 +20,6 @@ public interface ObservationRepository extends JpaRepository<ObservationEntity, 
       Instant to);
 
   void deleteAllByMonitor_Id(UUID monitorId);
+
+  void deleteAllByMonitor_IdAndObservedAtBefore(UUID monitorId, Instant before);
 }

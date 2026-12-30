@@ -3,6 +3,7 @@ package com.platform.uop.monitor.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -79,7 +80,7 @@ class MonitorControllerTest {
       MonitorDescriptor built = monitorDescriptor("built-id", "Disk Monitor");
       MonitorResponse response = response();
 
-      when(descriptorBuilder.buildDescriptor(anyString(), anyString(), anyList()))
+      when(descriptorBuilder.buildDescriptor(anyString(), anyString(), anyList(), anyMap()))
           .thenReturn(built);
       when(monitorService.create(any(MonitorDescriptor.class), eq(WORKSPACE_ID)))
           .thenReturn(response);
@@ -91,7 +92,7 @@ class MonitorControllerTest {
       assertThat(result.getBody()).isEqualTo(response);
 
       verify(descriptorBuilder).buildDescriptor(
-          eq("Disk Monitor"), anyString(), eq(List.of("disk")));
+          eq("Disk Monitor"), anyString(), eq(List.of("disk")), anyMap());
 
       ArgumentCaptor<MonitorDescriptor> captor =
           ArgumentCaptor.forClass(MonitorDescriptor.class);

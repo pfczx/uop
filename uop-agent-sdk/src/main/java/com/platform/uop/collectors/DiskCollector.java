@@ -40,7 +40,7 @@ import oshi.software.os.OperatingSystem;
 )
 @ConfigEntries({
     @ConfigEntry(key = "collector.disk.hidden_mounts", type = ConfigType.STRING_LIST,
-        description = "Comma-separated mounts to hide from UI", defaultValue = "", required = false),
+        description = "Comma-separated mounts to hide from UI", defaultValue = "", required = false), 
     @ConfigEntry(key = "collector.disk.hidden_devices", type = ConfigType.STRING_LIST,
         description = "Comma-separated devices to hide from UI", defaultValue = "", required = false),
     @ConfigEntry(key = "collector.disk.min_free_percent", type = ConfigType.DOUBLE,
@@ -168,7 +168,7 @@ public class DiskCollector implements Collector, CollectorConfigValidator {
     }
 
     @Override
-    public boolean supports(Collector collector) {
+    public boolean supports(Collector collector) { 
         return collector instanceof DiskCollector;
     }
 
