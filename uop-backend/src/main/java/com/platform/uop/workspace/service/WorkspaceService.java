@@ -33,6 +33,8 @@ public class WorkspaceService {
   private final WorkspaceRepository workspaceRepository;
   private final WorkspaceMemberRepository workspaceMemberRepository;
   private final UserRepository userRepository;
+  private final com.platform.uop.monitor.repository.MonitorRepository monitorRepository;
+  private final com.platform.uop.monitor.service.MonitorCleanupService monitorCleanupService;
 
   private Workspace getWorkspace(UUID id) {
     return workspaceRepository.findById(id)
@@ -72,6 +74,14 @@ public class WorkspaceService {
   }
 
   @Transactional(readOnly = true)
+  public List<WorkspaceResponse> findMyWorkspaces(UUID userId) {
+    return workspaceMemberRepository.findWorkspacesByUserId(userId)
+        .stream()
+        .map(WorkspaceResponse::from)
+        .toList();
+  }
+
+  @Transactional(readOnly = true)
   public WorkspaceResponse findById(UUID id) {
     return WorkspaceResponse.from(getWorkspace(id));
   }
@@ -90,6 +100,13 @@ public class WorkspaceService {
 
   public void delete(UUID id) {
     Workspace workspace = getWorkspace(id);
+
+    // Cascade: remove every monitor (with its observations, batch receipts
+    // and agent credentials), then the members — FKs would otherwise block
+    // the workspace delete.
+    monitorRepository.findAllByWorkspaceId(id).forEach(monitorCleanupService::removeCascade);
+    workspaceMemberRepository.deleteAll(workspaceMemberRepository.findAllByWorkspaceId(id));
+
     workspaceRepository.delete(workspace);
   }
 

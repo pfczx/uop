@@ -177,6 +177,20 @@
       </dependencies>
 
 <build>
+        <!-- Serve the repo-root install-agent.sh from the classpath
+             (AgentDistributionController) without duplicating the file. -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/..</directory>
+                <includes>
+                    <include>install-agent.sh</include>
+                </includes>
+                <targetPath>static</targetPath>
+            </resource>
+        </resources>
         <plugins>
 
             <plugin>

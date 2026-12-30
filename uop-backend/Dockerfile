@@ -16,6 +16,7 @@ WORKDIR /app
 # (see DevController#resolveAgentJar) and spawns it to collect observations.
 RUN mkdir -p /app/uop-agent-sdk/target
 COPY --from=builder /app/uop-agent-sdk/target/*-standalone.jar /app/uop-agent-sdk/target/
+COPY --from=builder /app/install-agent.sh /app/install-agent.sh
 COPY --from=builder /app/uop-backend/target/*.jar app.jar
 
 EXPOSE 8080

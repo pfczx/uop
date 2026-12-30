@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" data-theme="dark">
+<head th:replace="~{ui/fragments :: head('UOP - Monitor')}"></head>
+<body>
+<nav th:replace="~{ui/fragments :: sidebar('monitors')}"></nav>
+
+<main>
+  <div class="page-head">
+    <div>
+      <h1 id="m-title">Monitor</h1>
+      <div class="sub" id="m-sub"></div>
+    </div>
+    <div id="m-actions"></div>
+  </div>
+
+  <div id="status-badges" style="margin-bottom:14px"></div>
+  <div id="desc-error" class="banner err" style="display:none"></div>
+
+  <!-- ===== Telemetry cards (universal visualizers, grouped by context) ===== -->
+  <div class="card">
+    <h2>Telemetry
+      <span class="hint">one card per grouped value (e.g. per mount); visualizer follows the metric type</span></h2>
+    <div id="telemetry" class="grid-cards">
+      <div class="empty">Loading…</div>
+    </div>
+    <div style="color:var(--text-faint);font-size:12px;margin-top:10px">
+      Auto-refreshes every 5 s while the page is open.
+    </div>
+  </div>
+
+  <!-- ===== Install / run agent ===== -->
+  <div class="card">
+    <h2>Install agent on the target machine</h2>
+    <p class="sub" style="color:var(--text-muted);margin:0 0 8px">
+      Generates a one-time registration token (valid 15 minutes) and a ready-to-run install command.
+      The command downloads <code>/install-agent.sh</code>, pulls the agent JAR from this platform,
+      creates a systemd service and registers the agent over gRPC.
+    </p>
+    <button class="secondary" id="btn-install" onclick="genInstall()">Generate install command</button>
+    <div id="install-result" style="display:none">
+      <pre class="codebox" id="install-command"></pre>
+      <div class="form-row">
+        <button class="sm" onclick="UOP.copyText(document.getElementById('install-command').textContent)">Copy command</button>
+        <span class="hint" style="color:var(--text-faint);font-size:12px">Token expires in 15 minutes — regenerate if needed.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="dev-agent-card" style="display:none">
+    <h2>Run local agent (dev)</h2>
+    <p class="sub" style="color:var(--text-muted);margin:0 0 8px">
+      Spawns the built agent JAR on the platform host for testing this monitor — no install script needed.
+    </p>
+    <div class="form-row">
+      <button class="success" id="btn-agent-start" onclick="startAgent()">Start agent for this monitor</button>
+      <button class="danger" id="btn-agent-stop" onclick="stopAgent()" disabled>Stop</button>
+      <span id="agent-state" class="badge muted">checking…</span>
+    </div>
+    <div class="logbox" id="agent-log">No agent output yet.</div>
+  </div>
+
+  <!-- ===== Descriptor (contract between platform and agent) ===== -->
+  <div class="card">
+    <h2>Descriptor
+      <span class="hint">the contract the agent validates against</span></h2>
+    <div id="descriptor-metrics">Loading…</div>
+    <div id="descriptor-entries" style="margin-top:14px">Loading…</div>
+  </div>
+</main>
+
+<script>
+const WS = new URLSearchParams(window.location.search).get('ws') || '';
+const MID = new URLSearchParams(window.location.search).get('id') || '';
+const API = '/api/v1/workspaces/' + encodeURIComponent(WS) + '/monitors/' + encodeURIComponent(MID);
+let descriptorView = null;
+let refreshTimer = null;
+let agentLogTimer = null;
+
+async function loadHeader() {
+  const r = await UOP.api('GET', API);
+  if (!r.ok) {
+    document.getElementById('m-title').textContent = 'Monitor not found';
+    document.getElementById('m-sub').textContent = r.status === 403
+      ? 'You need owner/admin rights in this workspace.'
+      : 'It may have been deleted.';
+    return null;
+  }
+  const m = r.data;
+  document.getElementById('m-title').textContent = m.name || m.id;
+  document.getElementById('m-sub').textContent =
+    'workspace ' + WS + (m.description ? ' · ' + m.description : '');
+  document.getElementById('m-actions').innerHTML =
+    '<button class="sm ' + (m.active ? 'secondary' : 'success') + '" onclick="toggleMonitor(' + !m.active + ')">'
+    + (m.active ? 'Deactivate' : 'Activate') + '</button> '
+    + '<button class="danger sm" onclick="deleteMonitor()">Delete</button>';
+  return m;
+}
+
+async function loadStatus() {
+  const badges = document.getElementById('status-badges');
+  const r = await UOP.api('GET', API + '/status');
+  if (!r.ok) { badges.innerHTML = ''; return; }
+  const s = r.data;
+  let html = '';
+  html += s.applied
+    ? '<span class="badge ok">descriptor applied</span> '
+    : '<span class="badge err">descriptor not applied</span> ';
+  html += '<span class="badge muted">version ' + UOP.esc(s.version || '?') + '</span> ';
+  const errBox = document.getElementById('desc-error');
+  if (s.error) {
+    errBox.style.display = '';
+    errBox.textContent = 'Agent reported a descriptor error: ' + s.error;
+  } else {
+    errBox.style.display = 'none';
+  }
+  badges.innerHTML = html;
+}
+
+async function loadTelemetry() {
+  const box = document.getElementById('telemetry');
+  if (!descriptorView) {
+    const d = await UOP.api('GET', API + '/descriptor-view');
+    if (!d.ok) {
+      box.innerHTML = '<div class="empty">Failed to load descriptor (' + d.status + ').</div>';
+      return;
+    }
+    descriptorView = d.data;
+    renderDescriptorTables();
+  }
+  const o = await UOP.api('GET', API + '/observations?limit=500');
+  if (!o.ok) {
+    box.innerHTML = '<div class="empty">Failed to load observations (' + o.status + ').</div>';
+    return;
+  }
+  UOP.renderMetricCards(box, descriptorView, o.data || []);
+}
+
+function renderDescriptorTables() {
+  const metricsBox = document.getElementById('descriptor-metrics');
+  const entriesBox = document.getElementById('descriptor-entries');
+  const metrics = descriptorView.metrics || [];
+  if (!metrics.length) {
+    metricsBox.innerHTML = '<div class="empty">No metrics.</div>';
+  } else {
+    let html = '<table><thead><tr><th>Metric</th><th>Type</th><th>Value type</th><th>Unit</th></tr></thead><tbody>';
+    metrics.forEach((m) => {
+      html += '<tr><td class="mono">' + UOP.esc(m.name) + '</td>'
+        + '<td><span class="badge accent">' + UOP.esc((m.metricType || '').replace('METRIC_TYPE_', '')) + '</span></td>'
+        + '<td>' + UOP.esc((m.valueType || '').replace('VALUE_TYPE_', '')) + '</td>'
+        + '<td style="color:var(--text-muted)">' + UOP.esc(m.unit || '') + '</td></tr>';
+    });
+    metricsBox.innerHTML = html + '</tbody></table>';
+  }
+  const entries = descriptorView.entries || [];
+  if (!entries.length) {
+    entriesBox.innerHTML = '';
+  } else {
+    let html = '<h3 style="font-size:12px;color:var(--text-muted);text-transform:uppercase;margin:0 0 8px">Configuration entries</h3>'
+      + '<table><thead><tr><th>Key</th><th>Type</th><th>Value</th></tr></thead><tbody>';
+    entries.forEach((e) => {
+      html += '<tr><td class="mono">' + UOP.esc(e.key) + '</td>'
+        + '<td style="color:var(--text-muted)">' + UOP.esc((e.type || '').toLowerCase().replace('_value', '')) + '</td>'
+        + '<td class="mono">' + UOP.esc(e.value) + '</td></tr>';
+    });
+    entriesBox.innerHTML = html + '</tbody></table>';
+  }
+}
+
+async function toggleMonitor(activate) {
+  const r = await UOP.api('PATCH', API + (activate ? '/active' : '/inactive'));
+  if (!r.ok) { UOP.toast('Update failed (' + r.status + ')', 'err'); return; }
+  UOP.toast(activate ? 'Monitor activated' : 'Monitor deactivated', 'ok');
+  loadHeader();
+}
+
+async function deleteMonitor() {
+  if (!window.confirm('Delete this monitor? Agent credentials are revoked.')) return;
+  const r = await UOP.api('DELETE', API);
+  if (!r.ok) { UOP.toast('Delete failed (' + r.status + ')', 'err'); return; }
+  window.location.replace('/ui/monitors?ws=' + encodeURIComponent(WS));
+}
+
+async function genInstall() {
+  const btn = document.getElementById('btn-install');
+  btn.disabled = true;
+  btn.textContent = 'Generating…';
+  const r = await UOP.api('POST', API + '/installation-command');
+  btn.disabled = false;
+  btn.textContent = 'Regenerate install command';
+  if (!r.ok || typeof r.data !== 'string') {
+    UOP.toast((r.data && r.data.message) || 'Install command failed (' + r.status + ')', 'err');
+    return;
+  }
+  document.getElementById('install-command').textContent = r.data;
+  document.getElementById('install-result').style.display = '';
+  UOP.toast('Install command ready — token valid for 15 minutes', 'ok');
+}
+
+/* ---------- dev agent runner ---------- */
+
+async function refreshAgentState() {
+  if (!UOP.isDev) return;
+  const r = await UOP.api('GET', '/api/dev/agents/status');
+  const el = document.getElementById('agent-state');
+  if (!r.ok) { el.textContent = 'dev API unavailable'; return; }
+  const running = r.data.running;
+  el.textContent = running ? 'running (pid ' + r.data.pid + ')' : 'stopped';
+  el.className = 'badge ' + (running ? 'ok' : 'muted');
+  document.getElementById('btn-agent-start').disabled = running;
+  document.getElementById('btn-agent-stop').disabled = !running;
+  if (running && !agentLogTimer) agentLogTimer = setInterval(loadAgentLogs, 2000);
+  if (!running && agentLogTimer) { clearInterval(agentLogTimer); agentLogTimer = null; }
+}
+
+async function startAgent() {
+  const r = await UOP.api('POST',
+    '/api/dev/agents/start?monitorId=' + encodeURIComponent(MID));
+  if (!r.ok) {
+    UOP.toast((r.data && r.data.message) || 'Agent start failed (' + r.status + ')', 'err');
+    return;
+  }
+  UOP.toast('Agent started (pid ' + r.data.pid + ')', 'ok');
+  refreshAgentState();
+  loadAgentLogs();
+}
+
+async function stopAgent() {
+  const r = await UOP.api('POST', '/api/dev/agents/stop');
+  if (!r.ok) { UOP.toast('Stop failed (' + r.status + ')', 'err'); return; }
+  UOP.toast('Agent stopped', 'ok');
+  refreshAgentState();
+  loadAgentLogs();
+}
+
+async function loadAgentLogs() {
+  const r = await UOP.api('GET', '/api/dev/agents/logs');
+  if (!r.ok || !Array.isArray(r.data)) return;
+  const box = document.getElementById('agent-log');
+  const lines = r.data.slice(-200);
+  box.innerHTML = lines.length
+    ? lines.map((l) => {
+        const cls = /\b(ERROR|WARN|Exception|failed)\b/i.test(l) ? 'err'
+          : (/\b(Connected|Registered|acknowledged|OK)\b/i.test(l) ? 'ok' : '');
+        return '<span class="' + cls + '">' + UOP.esc(l) + '</span>';
+      }).join('\n')
+    : 'No agent output yet.';
+  box.scrollTop = box.scrollHeight;
+}
+
+(async function () {
+  await UOP.boot('monitors');
+  if (!UOP.me) { window.location.replace('/ui'); return; }
+  if (!WS || !MID) { window.location.replace('/ui/monitors'); return; }
+
+  await loadHeader();
+  loadStatus();
+  await loadTelemetry();
+  refreshTimer = setInterval(function () { loadTelemetry(); loadStatus(); }, 5000);
+
+  if (UOP.isDev) {
+    document.getElementById('dev-agent-card').style.display = '';
+    refreshAgentState();
+    loadAgentLogs();
+  }
+})();
+</script>
+</body>
+</html>

@@ -30,6 +30,7 @@ import com.platform.uop.monitor.entity.Monitor;
 import com.platform.uop.monitor.repository.MonitorRepository;
 import com.platform.uop.monitor.service.AgentConnectionService;
 import com.platform.uop.monitor.service.AgentCredentialService;
+import com.platform.uop.monitor.service.MonitorCleanupService;
 import com.platform.uop.monitor.service.MonitorService;
 import com.platform.uop.proto.v1.MonitorDescriptor;
 import com.platform.uop.workspace.entity.Workspace;
@@ -49,6 +50,9 @@ class MonitorServiceTest {
 
   @Mock
   private AgentConnectionService agentConnectionService;
+
+  @Mock
+  private MonitorCleanupService monitorCleanupService;
 
   @InjectMocks
   private MonitorService monitorService;
@@ -90,8 +94,8 @@ class MonitorServiceTest {
   void setUp() {
     ReflectionTestUtils.setField(monitorService, "installerUrl",
         "http://localhost:8081/agent/install");
-    ReflectionTestUtils.setField(monitorService, "platformUrl",
-        "http://localhost:8080");
+    ReflectionTestUtils.setField(monitorService, "platformGrpcUrl",
+        "localhost:9090");
   }
 
   @Nested
@@ -242,9 +246,8 @@ class MonitorServiceTest {
 
       monitorService.remove(workspaceId, monitorId);
 
-      verify(monitorRepository).delete(monitor);
+      verify(monitorCleanupService).removeCascade(monitor);
       verify(agentConnectionService).closeMonitorConnection(monitorId);
-      verify(agentCredentialService).revokeAgentCredentials(monitorId);
     }
 
     @Test
@@ -260,9 +263,8 @@ class MonitorServiceTest {
           .isInstanceOf(ResponseStatusException.class)
           .hasMessageContaining("Monitor not found");
 
-      verify(monitorRepository, never()).delete(any());
+      verify(monitorCleanupService, never()).removeCascade(any(Monitor.class));
       verify(agentConnectionService, never()).closeMonitorConnection(any());
-      verify(agentCredentialService, never()).revokeAgentCredentials(any());
     }
   }
 
@@ -368,8 +370,8 @@ class MonitorServiceTest {
       String command = monitorService.generateInstallationCommand(workspaceId, monitorId);
 
       assertThat(command).contains("http://localhost:8081/agent/install");
-      assertThat(command).contains("http://localhost:8080");
-      assertThat(command).contains("'registration-token'");
+      assertThat(command).contains("localhost:9090");
+      assertThat(command).contains("--token 'registration-token'");
       verify(agentCredentialService).createRegistrationToken(monitorId);
     }
 

@@ -278,7 +278,7 @@ public abstract class AbstractRealAgentE2E extends AbstractPostgresIntegrationTe
 
     private String extractRegistrationToken(String installCommand) {
         java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
-                "--registration-token\\s+['\"]?(\\S+?)['\"]?(\\s|$)");
+                "--token\\s+['\"]?(\\S+?)['\"]?(\\s|$)");
         java.util.regex.Matcher matcher = pattern.matcher(installCommand);
         if (matcher.find()) {
             return matcher.group(1);

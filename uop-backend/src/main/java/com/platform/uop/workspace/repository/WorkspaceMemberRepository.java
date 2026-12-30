@@ -31,4 +31,9 @@ public interface WorkspaceMemberRepository extends JpaRepository<WorkspaceMember
       UUID workspaceId,
       UUID userId,
       WorkspaceRole role);
+
+  @org.springframework.data.jpa.repository.Query(
+      "select distinct m.workspace from WorkspaceMember m where m.user.id = :userId")
+  java.util.List<com.platform.uop.workspace.entity.Workspace> findWorkspacesByUserId(
+      @org.springframework.data.repository.query.Param("userId") UUID userId);
 }

@@ -1,74 +1,214 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" data-theme="light">
-<head>
-  <meta charset="UTF-8"/>
-  <title>UOP - Workspaces</title>
-  <link rel="stylesheet" th:href="@{/ui/styles.css}"/>
-  <script src="/webjars/htmx/dist/htmx.min.js"></script>
-  <script src="/ui/theme.js"></script>
-</head>
+<html xmlns:th="http://www.thymeleaf.org" data-theme="dark">
+<head th:replace="~{ui/fragments :: head('UOP - Workspaces')}"></head>
 <body>
-<div th:replace="~{ui/fragments :: sidebar}"></div>
+<nav th:replace="~{ui/fragments :: sidebar('workspaces')}"></nav>
+
 <main>
-  <h1>Workspaces</h1>
+  <div class="page-head">
+    <div>
+      <h1>Workspaces</h1>
+      <div class="sub">Isolated spaces with their own members and monitors</div>
+    </div>
+  </div>
 
-  <section class="card">
-    <h2>Create workspace</h2>
-    <form id="create-workspace-form" onsubmit="return createWorkspace(event)">
-      <input type="text" id="ws-name" placeholder="Name"/>
-      <input type="text" id="ws-description" placeholder="Description (optional)"/>
-      <button type="submit">Create</button>
-    </form>
-  </section>
+  <div id="auth-note" class="banner warn" style="display:none">
+    You are not logged in — <a href="/ui">sign in</a> to manage workspaces.
+  </div>
 
-  <section>
-    <h2>Workspaces</h2>
-    <div id="workspace-list">Loading...</div>
-  </section>
+  <div id="content" style="display:none">
+    <div class="card">
+      <h2>Create workspace</h2>
+      <form onsubmit="return createWorkspace(event)" class="form-row">
+        <div><label for="ws-name">Name</label>
+          <input id="ws-name" maxlength="100" required placeholder="Production fleet"/></div>
+        <div><label for="ws-desc">Description (optional)</label>
+          <input id="ws-desc" maxlength="1000" placeholder="All machines in the prod cluster"/></div>
+        <div><button type="submit">Create</button></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>My workspaces</h2>
+      <div id="workspace-list">Loading…</div>
+    </div>
+  </div>
 </main>
+
 <script>
-function createWorkspace(event) {
+let myRole = {}; // workspaceId -> my role (owner check)
+
+async function createWorkspace(event) {
   event.preventDefault();
-  var name = document.getElementById('ws-name').value;
-  var description = document.getElementById('ws-description').value;
-  fetch('/api/workspaces', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify({ name: name, description: description })
-  })
-    .then(function (r) {
-      if (!r.ok) { alert('Create failed: ' + r.status); return; }
-      document.getElementById('create-workspace-form').reset();
-      loadWorkspaces();
-    })
-    .catch(function () { alert('Create failed'); });
+  const body = {
+    name: document.getElementById('ws-name').value,
+    description: document.getElementById('ws-desc').value,
+  };
+  const r = await UOP.api('POST', '/api/workspaces', body);
+  if (!r.ok) {
+    UOP.toast((r.data && r.data.message) || 'Create failed (' + r.status + ')', 'err');
+    return false;
+  }
+  UOP.toast('Workspace created', 'ok');
+  document.getElementById('ws-name').value = '';
+  document.getElementById('ws-desc').value = '';
+  load();
   return false;
 }
 
-function loadWorkspaces() {
-  var box = document.getElementById('workspace-list');
-  fetch('/api/workspaces', { credentials: 'same-origin' })
-    .then(function (r) { if (!r.ok) { box.textContent = 'Failed to load workspaces'; return; } return r.json(); })
-    .then(function (list) {
-      if (!list || list.length === 0) { box.innerHTML = '<p>No workspaces.</p>'; return; }
-      var html = '<table><thead><tr><th>Name</th><th>Description</th><th></th></tr></thead><tbody>';
-      list.forEach(function (w) {
-        html += '<tr><td>' + escapeHtml(w.name) + '</td><td>' + escapeHtml(w.description || '') + '</td>'
-          + '<td><a href="/ui/monitors?ws=' + encodeURIComponent(w.id) + '">Monitors</a></td></tr>';
-      });
-      html += '</tbody></table>';
-      box.innerHTML = html;
-    })
-    .catch(function () { box.textContent = 'Failed to load workspaces'; });
+async function deleteWorkspace(id, name) {
+  if (!window.confirm('Delete workspace "' + name + '" and all its monitors?')) return;
+  const r = await UOP.api('DELETE', '/api/workspaces/' + encodeURIComponent(id));
+  if (!r.ok) { UOP.toast('Delete failed (' + r.status + ')', 'err'); return; }
+  UOP.toast('Workspace deleted', 'ok');
+  load();
 }
 
-function escapeHtml(s) {
-  if (s == null) { return ''; }
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+async function load() {
+  const box = document.getElementById('workspace-list');
+  box.textContent = 'Loading…';
+  const ws = await UOP.api('GET', '/api/workspaces/my');
+  if (!ws.ok) { box.innerHTML = '<div class="empty">Failed to load workspaces (' + ws.status + ').</div>'; return; }
+  const list = ws.data || [];
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">No workspaces yet — create your first one above.</div>';
+    return;
+  }
+  let html = '';
+  for (const w of list) {
+    // Determine my role in this workspace from the members list (manager access).
+    const members = await UOP.api('GET', '/api/workspaces/' + encodeURIComponent(w.id) + '/members');
+    let mine = null;
+    if (members.ok) {
+      const meRow = (members.data || []).find((m) => UOP.me && m.userId === UOP.me.id);
+      mine = meRow ? meRow.role : null;
+    }
+    const canManage = UOP.isAdmin() || mine === 'OWNER' || mine === 'ADMIN';
+    myRole[w.id] = mine;
+
+    html += '<details class="fold">'
+      + '<summary><span>' + UOP.esc(w.name) + '</span>'
+      + '<span class="hint">' + UOP.esc(mine ? 'you are ' + mine.toLowerCase() : '')
+      + (UOP.esc(w.description || '') ? ' · ' + UOP.esc(w.description) : '') + '</span></summary>'
+      + '<div class="fold-body">'
+      + '<div class="row-actions" style="margin-bottom:12px">'
+      + '<a class="btn ghost sm" href="/ui/monitors?ws=' + encodeURIComponent(w.id) + '">Monitors</a>'
+      + (canManage ? '<button class="secondary sm" onclick="showEdit(\'' + w.id + '\', this)">Rename</button>' : '')
+      + (UOP.isAdmin() || mine === 'OWNER'
+          ? '<button class="danger sm" data-id="' + UOP.esc(w.id) + '" data-name="' + UOP.esc(w.name) + '" onclick="deleteWorkspace(this.dataset.id, this.dataset.name)">Delete</button>' : '')
+      + '</div>'
+      + (canManage
+          ? '<div id="members-' + w.id + '"><div class="empty">Loading members…</div></div>'
+          : '<div class="empty">Only workspace owners/admins can manage members.</div>')
+      + '<div id="edit-' + w.id + '" style="display:none">'
+      + '<form class="form-row" onsubmit="return updateWorkspace(event, \'' + w.id + '\')">'
+      + '<div><label>Name</label><input id="edit-name-' + w.id + '" maxlength="100" required></div>'
+      + '<div><label>Description</label><input id="edit-desc-' + w.id + '" maxlength="1000"></div>'
+      + '<div><button type="submit" class="sm">Save</button></div></form></div>'
+      + '</div></details>';
+  }
+  box.innerHTML = html;
+  for (const w of list) {
+    const mine = myRole[w.id];
+    if (UOP.isAdmin() || mine === 'OWNER' || mine === 'ADMIN') loadMembers(w.id);
+  }
 }
 
-loadWorkspaces();
+function showEdit(id, btn) {
+  const form = document.getElementById('edit-' + id);
+  form.style.display = form.style.display === 'none' ? '' : 'none';
+}
+
+async function updateWorkspace(event, id) {
+  event.preventDefault();
+  const body = {
+    name: document.getElementById('edit-name-' + id).value,
+    description: document.getElementById('edit-desc-' + id).value,
+  };
+  const r = await UOP.api('PUT', '/api/workspaces/' + encodeURIComponent(id), body);
+  if (!r.ok) { UOP.toast('Update failed (' + r.status + ')', 'err'); return false; }
+  UOP.toast('Workspace updated', 'ok');
+  load();
+  return false;
+}
+
+async function loadMembers(id) {
+  const box = document.getElementById('members-' + id);
+  if (!box) return;
+  const r = await UOP.api('GET', '/api/workspaces/' + encodeURIComponent(id) + '/members');
+  if (!r.ok) { box.innerHTML = '<div class="empty">Failed to load members (' + r.status + ').</div>'; return; }
+  const members = r.data || [];
+  let html = '<h3 style="font-size:12px;color:var(--text-muted);text-transform:uppercase;margin:0 0 8px">Members</h3>';
+  html += '<table><thead><tr><th>Email</th><th>Role</th><th>Member since</th><th></th></tr></thead><tbody>';
+  members.forEach((m) => {
+    const isOwner = m.role === 'OWNER';
+    html += '<tr><td>' + UOP.esc(m.email || m.userId) + '</td>'
+      + '<td>' + (isOwner
+          ? '<span class="badge accent">OWNER</span>'
+          : '<select data-ws="' + UOP.esc(id) + '" data-email="' + UOP.esc(m.email || '') + '" onchange="changeRole(this.dataset.ws, this.dataset.email, this.value)" '
+            + 'style="width:auto;padding:3px 6px">'
+            + '<option value="ADMIN"' + (m.role === 'ADMIN' ? ' selected' : '') + '>ADMIN</option>'
+            + '<option value="MEMBER"' + (m.role === 'MEMBER' ? ' selected' : '') + '>MEMBER</option>'
+            + '<option value="VIEWER"' + (m.role === 'VIEWER' ? ' selected' : '') + '>VIEWER</option>'
+            + '</select>')
+      + '</td>'
+      + '<td style="color:var(--text-muted)">' + UOP.esc(new Date(m.createdAt).toLocaleDateString()) + '</td>'
+      + '<td>' + (isOwner ? '' :
+          '<button class="danger sm" data-id="' + UOP.esc(id) + '" data-email="' + UOP.esc(m.email || '') + '" onclick="removeMember(this.dataset.id, this.dataset.email)">Remove</button>')
+      + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  html += '<form class="form-row" style="margin-top:10px" onsubmit="return addMember(event, \'' + id + '\')">'
+    + '<div><label>Email</label><input id="add-email-' + id + '" type="email" required placeholder="user@example.com"></div>'
+    + '<div><label>Role</label><select id="add-role-' + id + '" style="width:auto">'
+    + '<option value="MEMBER">MEMBER</option><option value="ADMIN">ADMIN</option><option value="VIEWER">VIEWER</option>'
+    + '</select></div>'
+    + '<div><button type="submit" class="sm">Add member</button></div></form>';
+  box.innerHTML = html;
+}
+
+async function addMember(event, id) {
+  event.preventDefault();
+  const body = {
+    email: document.getElementById('add-email-' + id).value,
+    role: document.getElementById('add-role-' + id).value,
+  };
+  const r = await UOP.api('POST', '/api/workspaces/' + encodeURIComponent(id) + '/members', body);
+  if (!r.ok) { UOP.toast((r.data && r.data.message) || 'Add member failed (' + r.status + ')', 'err'); return false; }
+  UOP.toast('Member added', 'ok');
+  loadMembers(id);
+  return false;
+}
+
+async function changeRole(id, email, role) {
+  const r = await UOP.api('PATCH', '/api/workspaces/' + encodeURIComponent(id) + '/members/role',
+    { email, role });
+  if (!r.ok) {
+    UOP.toast((r.data && r.data.message) || 'Role change failed (' + r.status + ')', 'err');
+    loadMembers(id);
+    return;
+  }
+  UOP.toast('Role updated', 'ok');
+}
+
+async function removeMember(id, email) {
+  if (!window.confirm('Remove ' + email + ' from this workspace?')) return;
+  const r = await UOP.api('DELETE',
+    '/api/workspaces/' + encodeURIComponent(id) + '/members/' + encodeURIComponent(email));
+  if (!r.ok) { UOP.toast('Remove failed (' + r.status + ')', 'err'); return; }
+  UOP.toast('Member removed', 'ok');
+  loadMembers(id);
+}
+
+(async function () {
+  const me = await UOP.boot('workspaces');
+  if (!me) {
+    document.getElementById('auth-note').style.display = '';
+    return;
+  }
+  document.getElementById('content').style.display = '';
+  load();
+})();
 </script>
 </body>
 </html>

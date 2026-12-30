@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" data-theme="dark">
+<head th:replace="~{ui/fragments :: head('UOP - Account')}"></head>
+<body>
+<nav th:replace="~{ui/fragments :: sidebar('account')}"></nav>
+
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Account</h1>
+      <div class="sub" id="me-line"></div>
+    </div>
+  </div>
+
+  <div id="auth-note" class="banner warn" style="display:none">
+    You are not logged in — <a href="/ui">sign in</a>.
+  </div>
+
+  <div id="content" style="display:none">
+    <div class="grid-cards" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+      <div class="card" style="margin:0">
+        <h2>Change email</h2>
+        <form onsubmit="return changeEmail(event)">
+          <label for="new-email">New email</label>
+          <input type="email" id="new-email" required style="margin-bottom:10px"/>
+          <button type="submit" class="sm">Update email</button>
+        </form>
+      </div>
+
+      <div class="card" style="margin:0">
+        <h2>Change password</h2>
+        <form onsubmit="return changePassword(event)">
+          <label for="old-password">Current password</label>
+          <input type="password" id="old-password" autocomplete="current-password" required style="margin-bottom:10px"/>
+          <label for="new-password">New password (min 8 characters)</label>
+          <input type="password" id="new-password" minlength="8" autocomplete="new-password" required style="margin-bottom:10px"/>
+          <button type="submit" class="sm">Update password</button>
+        </form>
+      </div>
+
+      <div class="card" style="margin:0">
+        <h2>Danger zone</h2>
+        <p class="sub" style="color:var(--text-muted);margin:0 0 10px">
+          Deactivating anonymizes your email and disables login. This cannot be undone by you —
+          only an admin can review deactivated accounts.
+        </p>
+        <button class="danger sm" onclick="deactivateSelf()">Deactivate my account</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+async function changeEmail(event) {
+  event.preventDefault();
+  const newEmail = document.getElementById('new-email').value;
+  const r = await UOP.api('PATCH',
+    '/api/users/' + encodeURIComponent(UOP.me.id) + '/email', { newEmail });
+  if (!r.ok) {
+    UOP.toast((r.data && r.data.message) || 'Email change failed (' + r.status + ')', 'err');
+    return false;
+  }
+  UOP.toast('Email updated', 'ok');
+  await UOP.init();
+  document.getElementById('user-chip').textContent = UOP.me.email;
+  document.getElementById('me-line').textContent = UOP.me.email + ' · ' + UOP.me.role + ' · ' + UOP.me.status;
+  return false;
+}
+
+async function changePassword(event) {
+  event.preventDefault();
+  const body = {
+    oldPassword: document.getElementById('old-password').value,
+    newPassword: document.getElementById('new-password').value,
+  };
+  const r = await UOP.api('PATCH',
+    '/api/users/' + encodeURIComponent(UOP.me.id) + '/password', body);
+  if (!r.ok) {
+    UOP.toast((r.data && r.data.message) || 'Password change failed (' + r.status + ')', 'err');
+    return false;
+  }
+  UOP.toast('Password updated', 'ok');
+  document.getElementById('old-password').value = '';
+  document.getElementById('new-password').value = '';
+  return false;
+}
+
+async function deactivateSelf() {
+  if (!window.confirm('Deactivate your account? Your email will be anonymized and you will be logged out.')) return;
+  const r = await UOP.api('PATCH',
+    '/api/users/' + encodeURIComponent(UOP.me.id) + '/deactivate', {});
+  if (!r.ok) {
+    UOP.toast((r.data && r.data.message) || 'Deactivation failed (' + r.status + ')', 'err');
+    return;
+  }
+  UOP.toast('Account deactivated', 'ok');
+  setTimeout(function () { window.location.replace('/ui'); }, 900);
+}
+
+(async function () {
+  const me = await UOP.boot('account');
+  if (!me) { document.getElementById('auth-note').style.display = ''; return; }
+  document.getElementById('content').style.display = '';
+  document.getElementById('me-line').textContent = me.email + ' · ' + me.role + ' · ' + me.status;
+})();
+</script>
+</body>
+</html>

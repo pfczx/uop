@@ -152,9 +152,9 @@ class MonitorServiceIT extends AbstractPostgresIntegrationTest {
 
         String command = monitorService.generateInstallationCommand(workspaceId, monitor.getId());
 
-        assertThat(command).contains("http://localhost:8081/agent/install");
-        assertThat(command).contains("http://localhost:8080");
-        assertThat(command).contains("--registration-token");
+        assertThat(command).contains("--token");
+        assertThat(command).contains("localhost:9090");
+        assertThat(command).contains("--jar-url");
     }
 
     @Test

@@ -1,6 +1,37 @@
-<div class="sidebar" th:fragment="sidebar">
-  <a th:href="@{/ui}">Home</a>
-  <a th:href="@{/ui/workspaces}">Workspaces</a>
-  <a th:href="@{/ui/monitors}">Monitors</a>
-  <button type="button" onclick="toggleTheme()">Toggle theme</button>
-</div>
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title th:text="${title}">UOP</title>
+  <link rel="stylesheet" th:href="@{/ui/styles.css}"/>
+  <script th:src="@{/webjars/htmx/dist/htmx.min.js}"></script>
+  <script th:src="@{/ui/theme.js}"></script>
+  <script th:src="@{/ui/app.js}"></script>
+</head>
+<body>
+<nav class="sidebar" th:fragment="sidebar(active)">
+  <div class="brand"><span class="logo">UO</span> UOP</div>
+  <a class="nav-link" th:href="@{/ui}" th:classappend="${active=='home'} ? active">
+    <span class="icon">◧</span> Dashboard</a>
+  <a class="nav-link" th:href="@{/ui/workspaces}" th:classappend="${active=='workspaces'} ? active">
+    <span class="icon">▤</span> Workspaces</a>
+  <a class="nav-link" th:href="@{/ui/monitors}" th:classappend="${active=='monitors'} ? active">
+    <span class="icon">◉</span> Monitors</a>
+  <a class="nav-link" th:href="@{/ui/users}" th:classappend="${active=='users'} ? active" id="nav-users" style="display:none">
+    <span class="icon">👥</span> Users</a>
+  <a class="nav-link" th:href="@{/ui/account}" th:classappend="${active=='account'} ? active">
+    <span class="icon">⚙</span> Account</a>
+  <div id="nav-dev" style="display:none">
+    <a class="nav-link" th:href="@{/playground.html}">
+      <span class="icon">🧪</span> Playground</a>
+  </div>
+  <div class="spacer"></div>
+  <div class="sidebar-footer">
+    <span id="user-chip" class="mono"></span>
+    <button type="button" class="icon-btn" onclick="toggleTheme()" title="Toggle theme">◐</button>
+    <button type="button" class="icon-btn" onclick="UOP.logout()" title="Logout">⎋</button>
+  </div>
+</nav>
+</body>
+</html>

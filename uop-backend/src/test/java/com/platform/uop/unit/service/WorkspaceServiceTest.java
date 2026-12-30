@@ -41,6 +41,8 @@ import com.platform.uop.workspace.enums.WorkspaceRole;
 import com.platform.uop.workspace.repository.WorkspaceMemberRepository;
 import com.platform.uop.workspace.repository.WorkspaceRepository;
 import com.platform.uop.workspace.service.WorkspaceService;
+import com.platform.uop.monitor.repository.MonitorRepository;
+import com.platform.uop.monitor.service.MonitorCleanupService;
 
 @ExtendWith(MockitoExtension.class)
 class WorkspaceServiceTest {
@@ -53,6 +55,12 @@ class WorkspaceServiceTest {
 
   @Mock
   private UserRepository userRepository;
+
+  @Mock
+  private MonitorRepository monitorRepository;
+
+  @Mock
+  private MonitorCleanupService monitorCleanupService;
 
   @InjectMocks
   private WorkspaceService workspaceService;
@@ -283,6 +291,7 @@ class WorkspaceServiceTest {
       Workspace workspace = workspace(id, "Workspace", "Desc");
 
       when(workspaceRepository.findById(id)).thenReturn(Optional.of(workspace));
+      when(monitorRepository.findAllByWorkspaceId(id)).thenReturn(List.of());
 
       workspaceService.delete(id);
 

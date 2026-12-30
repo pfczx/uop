@@ -90,6 +90,28 @@ public class AgentCredentialService {
         agentCredential);
   }
 
+  /**
+   * Checks that a registration token exists, is still valid, and belongs to
+   * the given monitor, WITHOUT consuming it. Used by agent distribution
+   * endpoints so a machine being onboarded can download the agent jar with
+   * the token from its install command before the agent itself consumes
+   * the token during gRPC registration.
+   */
+  @Transactional(readOnly = true)
+  public boolean isValidRegistrationToken(
+      UUID monitorId,
+      String registrationToken) {
+    if (registrationToken == null || registrationToken.isBlank()) {
+      return false;
+    }
+
+    return credentialRepository
+        .findByRegistrationTokenHash(hashSecret(registrationToken))
+        .map(credential -> credential.getMonitor().getId().equals(monitorId)
+            && credential.isRegistrationTokenValid(Instant.now()))
+        .orElse(false);
+  }
+
   @Transactional(readOnly = true)
   public UUID authenticate(String agentCredential) {
     if (agentCredential == null || agentCredential.isBlank()) {

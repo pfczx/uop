@@ -20,6 +20,12 @@ class UiControllerTest {
   }
 
   @Test
+  @DisplayName("Should return ui/home view for GET /ui/home")
+  void homeAlias() {
+    assertThat(controller.homeAlias()).isEqualTo("ui/home");
+  }
+
+  @Test
   @DisplayName("Should return ui/workspaces view for GET /ui/workspaces")
   void workspaces() {
     assertThat(controller.workspaces()).isEqualTo("ui/workspaces");
@@ -29,6 +35,24 @@ class UiControllerTest {
   @DisplayName("Should return ui/monitors view for GET /ui/monitors")
   void monitors() {
     assertThat(controller.monitors()).isEqualTo("ui/monitors");
+  }
+
+  @Test
+  @DisplayName("Should return ui/monitor view for GET /ui/monitor")
+  void monitor() {
+    assertThat(controller.monitor()).isEqualTo("ui/monitor");
+  }
+
+  @Test
+  @DisplayName("Should return ui/users view for GET /ui/users")
+  void users() {
+    assertThat(controller.users()).isEqualTo("ui/users");
+  }
+
+  @Test
+  @DisplayName("Should return ui/account view for GET /ui/account")
+  void account() {
+    assertThat(controller.account()).isEqualTo("ui/account");
   }
 
   @Test
@@ -50,11 +74,18 @@ class UiControllerTest {
   }
 
   @Test
-  @DisplayName("Should be registered as a dev-only controller")
+  @DisplayName("Should map monitor details to GET /ui/monitor")
+  void monitorMapping() throws Exception {
+    assertThat(mappingPath("monitor")).isEqualTo("/ui/monitor");
+  }
+
+  @Test
+  @DisplayName("Should be available in every profile (no @Profile restriction)")
   void profile() {
     Profile profile = UiController.class.getAnnotation(Profile.class);
-    assertThat(profile).isNotNull();
-    assertThat(profile.value()).contains("dev");
+    assertThat(profile)
+        .as("the lightweight frontend must not be dev-only")
+        .isNull();
   }
 
   private String mappingPath(String methodName) throws Exception {

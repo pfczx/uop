@@ -45,6 +45,16 @@ public class WorkspaceController {
     return workspaceService.findAll();
   }
 
+  @GetMapping("/my")
+  public List<WorkspaceResponse> findMyWorkspaces(
+      @AuthenticationPrincipal UserPrincipal principal) {
+    if (principal == null || principal.getUser() == null) {
+      throw new ResponseStatusException(
+          HttpStatus.UNAUTHORIZED, "Authentication required");
+    }
+    return workspaceService.findMyWorkspaces(principal.getUser().getId());
+  }
+
   @GetMapping("/{id}")
   @PreAuthorize("hasRole('ADMIN')")
   public WorkspaceResponse findById(@PathVariable UUID id) {

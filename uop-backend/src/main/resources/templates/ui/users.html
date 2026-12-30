@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" data-theme="dark">
+<head th:replace="~{ui/fragments :: head('UOP - Users')}"></head>
+<body>
+<nav th:replace="~{ui/fragments :: sidebar('users')}"></nav>
+
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Users</h1>
+      <div class="sub">Platform administration — list, lock, unlock, change role, deactivate</div>
+    </div>
+  </div>
+
+  <div id="auth-note" class="banner warn" style="display:none">
+    You are not logged in — <a href="/ui">sign in</a>.
+  </div>
+  <div id="admin-note" class="banner warn" style="display:none">
+    This page requires an ADMIN account.
+  </div>
+
+  <div id="content" style="display:none">
+    <div class="card">
+      <h2>Users
+        <span class="hint"><span id="page-info"></span></span></h2>
+      <div id="user-list">Loading…</div>
+      <div class="row-actions" style="margin-top:12px;display:flex;gap:8px">
+        <button class="secondary sm" id="btn-prev" onclick="changePage(-1)" disabled>Previous</button>
+        <button class="secondary sm" id="btn-next" onclick="changePage(1)" disabled>Next</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+let page = 0;
+let totalPages = 1;
+
+async function load() {
+  const box = document.getElementById('user-list');
+  box.textContent = 'Loading…';
+  const r = await UOP.api('GET', '/api/admin/users?page=' + page + '&size=20');
+  if (!r.ok) {
+    box.innerHTML = '<div class="empty">Failed to load users (' + r.status + ').</div>';
+    return;
+  }
+  const data = r.data;
+  totalPages = Math.max(1, data.totalPages);
+  document.getElementById('page-info').textContent =
+    'page ' + (data.number + 1) + ' of ' + totalPages + ' · ' + data.totalElements + ' users';
+  document.getElementById('btn-prev').disabled = data.first;
+  document.getElementById('btn-next').disabled = data.last;
+
+  const list = data.content || [];
+  if (!list.length) { box.innerHTML = '<div class="empty">No users.</div>'; return; }
+
+  let html = '<table><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th style="width:230px">Actions</th></tr></thead><tbody>';
+  list.forEach((u) => {
+    const isSelf = UOP.me && u.id === UOP.me.id;
+    const statusBadge = u.status === 'ACTIVE' ? '<span class="badge ok">ACTIVE</span>'
+      : u.status === 'LOCKED' ? '<span class="badge err">LOCKED</span>'
+      : '<span class="badge muted">' + UOP.esc(u.status) + '</span>';
+    html += '<tr><td>' + UOP.esc(u.email) + (isSelf ? ' <span class="badge muted">you</span>' : '') + '</td>'
+      + '<td><select onchange="changeRole(\'' + u.id + '\', this.value)" style="width:auto;padding:3px 6px">'
+      + '<option value="USER"' + (u.role === 'USER' ? ' selected' : '') + '>USER</option>'
+      + '<option value="ADMIN"' + (u.role === 'ADMIN' ? ' selected' : '') + '>ADMIN</option>'
+      + '</select></td>'
+      + '<td>' + statusBadge + '</td>'
+      + '<td style="color:var(--text-muted)">' + UOP.esc(new Date(u.createdAt).toLocaleDateString()) + '</td>'
+      + '<td><div class="row-actions">'
+      + (u.status === 'ACTIVE'
+          ? '<button class="secondary sm" data-id="' + UOP.esc(u.id) + '" data-email="' + UOP.esc(u.email) + '" onclick="lockUser(this.dataset.id, this.dataset.email)">Lock</button>'
+          : (u.status === 'LOCKED' ? '<button class="success sm" data-id="' + UOP.esc(u.id) + '" onclick="unlockUser(this.dataset.id)">Unlock</button>' : ''))
+      + (!isSelf && u.status !== 'DEACTIVATED'
+          ? '<button class="danger sm" data-id="' + UOP.esc(u.id) + '" data-email="' + UOP.esc(u.email) + '" onclick="deactivateUser(this.dataset.id, this.dataset.email)">Deactivate</button>' : '')
+      + '</div></td></tr>';
+  });
+  box.innerHTML = html + '</tbody></table>';
+}
+
+function changePage(delta) {
+  page = Math.max(0, Math.min(totalPages - 1, page + delta));
+  load();
+}
+
+async function changeRole(id, role) {
+  const r = await UOP.api('PATCH', '/api/admin/users/' + encodeURIComponent(id) + '/role', { role });
+  if (!r.ok) {
+    UOP.toast((r.data && r.data.message) || 'Role change failed (' + r.status + ')', 'err');
+    load();
+    return;
+  }
+  UOP.toast('Role updated', 'ok');
+  load();
+}
+
+async function lockUser(id, email) {
+  const reason = window.prompt('Reason for locking ' + email + '?', 'manual lock');
+  if (reason === null) { load(); return; }
+  const r = await UOP.api('PATCH',
+    '/api/admin/users/' + encodeURIComponent(id) + '/lock', { reason });
+  if (!r.ok) { UOP.toast((r.data && r.data.message) || 'Lock failed (' + r.status + ')', 'err'); return; }
+  UOP.toast('User locked', 'ok');
+  load();
+}
+
+async function unlockUser(id) {
+  const r = await UOP.api('PATCH',
+    '/api/admin/users/' + encodeURIComponent(id) + '/unlock', {});
+  if (!r.ok) { UOP.toast((r.data && r.data.message) || 'Unlock failed (' + r.status + ')', 'err'); return; }
+  UOP.toast('User unlocked', 'ok');
+  load();
+}
+
+async function deactivateUser(id, email) {
+  if (!window.confirm('Deactivate ' + email + '? The account email is anonymized and login is disabled.')) return;
+  const r = await UOP.api('DELETE', '/api/admin/users/' + encodeURIComponent(id));
+  if (!r.ok) { UOP.toast('Deactivate failed (' + r.status + ')', 'err'); return; }
+  UOP.toast('User deactivated', 'ok');
+  load();
+}
+
+(async function () {
+  await UOP.boot('users');
+  if (!UOP.me) { document.getElementById('auth-note').style.display = ''; return; }
+  if (!UOP.isAdmin()) { document.getElementById('admin-note').style.display = ''; return; }
+  document.getElementById('content').style.display = '';
+  load();
+})();
+</script>
+</body>
+</html>

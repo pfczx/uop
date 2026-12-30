@@ -14,7 +14,17 @@ public interface AgentCredentialRepository
 
   Optional<AgentCredential> findByMonitor_Id(UUID monitorId);
 
+  void deleteAllByMonitor_Id(UUID monitorId);
+
   Optional<AgentCredential> findByCredentialHash(String credentialHash);
+
+  @Query("""
+      select credential
+      from AgentCredential credential
+      where credential.registrationTokenHash = :tokenHash
+      """)
+  Optional<AgentCredential> findByRegistrationTokenHash(
+      @Param("tokenHash") String tokenHash);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("""

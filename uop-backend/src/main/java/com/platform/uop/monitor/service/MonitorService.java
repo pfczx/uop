@@ -37,9 +37,13 @@ public class MonitorService {
   private final WorkspaceRepository workspaceRepository;
   private final AgentCredentialService agentCredentialService;
   private final AgentConnectionService agentConnectionService;
+  private final MonitorCleanupService monitorCleanupService;
 
   @Value("${installer-url}")
   private String installerUrl;
+
+  @Value("${platform-grpc-url}")
+  private String platformGrpcUrl;
 
   @Value("${platform-url}")
   private String platformUrl;
@@ -103,9 +107,9 @@ public class MonitorService {
   public void remove(UUID workspaceId, UUID monitorId) {
     Monitor monitor = getMonitor(workspaceId, monitorId);
 
-    monitorRepository.delete(monitor);
-
-    agentCredentialService.revokeAgentCredentials(monitorId);
+    // Cascade: delete observations, batch receipts and agent credentials
+    // before the monitor itself — otherwise FK constraints reject the delete.
+    monitorCleanupService.removeCascade(monitor);
 
     afterCommit(() -> agentConnectionService.closeMonitorConnection(monitorId));
   }
@@ -142,9 +146,15 @@ public class MonitorService {
 
     String registrationToken = agentCredentialService.createRegistrationToken(monitor.getId());
 
+    String jarUrl = platformUrl
+        + "/api/v1/workspaces/" + workspaceId
+        + "/monitors/" + monitor.getId()
+        + "/agent/jar?token=" + registrationToken;
+
     return "curl -fsSL '" + installerUrl
-        + "' | sh -s -- --platform '" + platformUrl
-        + "' --registration-token '" + registrationToken + "'";
+        + "' | sh -s -- --platform '" + platformGrpcUrl
+        + "' --token '" + registrationToken
+        + "' --jar-url '" + jarUrl + "'";
   }
 
   public MonitorDescriptor getDescriptor(UUID workspaceId, UUID monitorId) {

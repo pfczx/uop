@@ -1,73 +1,171 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" data-theme="light">
-<head>
-  <meta charset="UTF-8"/>
-  <title>UOP - Home</title>
-  <link rel="stylesheet" th:href="@{/ui/styles.css}"/>
-  <script src="/webjars/htmx/dist/htmx.min.js"></script>
-  <script src="/ui/theme.js"></script>
-</head>
+<html xmlns:th="http://www.thymeleaf.org" data-theme="dark">
+<head th:replace="~{ui/fragments :: head('UOP - Dashboard')}"></head>
 <body>
-<div th:replace="~{ui/fragments :: sidebar}"></div>
-<main>
-  <h1>Home</h1>
+<nav th:replace="~{ui/fragments :: sidebar('home')}"></nav>
 
-  <div id="login-box">
-    <p>Login below.</p>
-    <form id="login-form" onsubmit="return login(event)">
-      <input type="email" id="email" placeholder="Email"/>
-      <input type="password" id="password" placeholder="Password"/>
-      <button type="submit">Login</button>
-    </form>
+<main>
+  <!-- ===== Auth screen (shown when not logged in) ===== -->
+  <div id="auth-screen" style="display:none">
+    <div class="auth-wrap">
+      <div class="card">
+        <h2 id="auth-title">Sign in to UOP</h2>
+        <div class="tabs">
+          <button type="button" id="tab-login" class="active" onclick="showAuthTab('login')">Login</button>
+          <button type="button" id="tab-register" onclick="showAuthTab('register')">Register</button>
+        </div>
+
+        <form id="login-form" onsubmit="return doLogin(event)">
+          <div style="margin-bottom:10px">
+            <label for="login-email">Email</label>
+            <input type="email" id="login-email" autocomplete="username" required/>
+          </div>
+          <div style="margin-bottom:14px">
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" autocomplete="current-password" required/>
+          </div>
+          <button type="submit" style="width:100%">Sign in</button>
+        </form>
+
+        <form id="register-form" style="display:none" onsubmit="return doRegister(event)">
+          <div style="margin-bottom:10px">
+            <label for="reg-email">Email</label>
+            <input type="email" id="reg-email" autocomplete="username" required/>
+          </div>
+          <div style="margin-bottom:14px">
+            <label for="reg-password">Password (min 8 characters)</label>
+            <input type="password" id="reg-password" minlength="8" autocomplete="new-password" required/>
+          </div>
+          <button type="submit" style="width:100%">Create account</button>
+          <p class="hint" style="color:var(--text-faint);font-size:12px;margin-top:8px">
+            Self-registration creates a regular USER account. Ask an admin for workspace access.
+          </p>
+        </form>
+      </div>
+    </div>
   </div>
 
-  <div id="welcome-box" style="display:none;">
-    <p id="welcome-text"></p>
-    <p>
-      <a href="/ui/workspaces">Workspaces</a> |
-      <a href="/ui/monitors">Monitors</a>
-    </p>
-    <button type="button" onclick="logout()">Logout</button>
+  <!-- ===== Dashboard (shown when logged in) ===== -->
+  <div id="dashboard" style="display:none">
+    <div class="page-head">
+      <div>
+        <h1>Dashboard</h1>
+        <div class="sub">Universal Observability Platform overview</div>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="k">My workspaces</div><div class="v accent" id="stat-workspaces">–</div></div>
+      <div class="stat"><div class="k">Monitors</div><div class="v" id="stat-monitors">–</div></div>
+      <div class="stat"><div class="k">Active monitors</div><div class="v good" id="stat-active">–</div></div>
+      <div class="stat"><div class="k">With agents reporting</div><div class="v" id="stat-reporting">–</div></div>
+    </div>
+
+    <div class="card">
+      <h2>My workspaces <span class="hint">workspaces you own or are a member of</span></h2>
+      <div id="workspace-list">Loading…</div>
+    </div>
+
+    <div id="dev-panel" style="display:none">
+      <div class="card">
+        <h2>Dev tools <span class="hint">only visible in the dev profile</span></h2>
+        <p class="sub" style="color:var(--text-muted)">
+          The platform can spawn a local agent process for testing: open a monitor's page and use
+          the "Run local agent" panel.
+        </p>
+      </div>
+    </div>
   </div>
 </main>
+
 <script>
-function login(event) {
+function showAuthTab(tab) {
+  document.getElementById('tab-login').className = tab === 'login' ? 'active' : '';
+  document.getElementById('tab-register').className = tab === 'register' ? 'active' : '';
+  document.getElementById('login-form').style.display = tab === 'login' ? '' : 'none';
+  document.getElementById('register-form').style.display = tab === 'register' ? '' : 'none';
+}
+
+async function doLogin(event) {
   event.preventDefault();
-  var email = document.getElementById('email').value;
-  var password = document.getElementById('password').value;
-  fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ email: email, password: password }) })
-    .then(function (r) { if (r.ok) { loadUser(); } else { alert('Login failed'); } })
-    .catch(function () { alert('Login failed'); });
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  const r = await UOP.api('POST', '/api/auth/login', { email, password });
+  if (r.ok) { window.location.replace('/ui'); return false; }
+  UOP.toast(r.data && r.data.message ? r.data.message : 'Login failed', 'err');
   return false;
 }
 
-function loadUser() {
-  fetch('/api/auth/me', { credentials: 'same-origin' })
-    .then(function (r) {
-      if (!r.ok) { showLogin(); return; }
-      return r.json();
-    })
-    .then(function (u) {
-      if (u == null) { showLogin(); return; }
-      document.getElementById('login-box').style.display = 'none';
-      document.getElementById('welcome-box').style.display = 'block';
-      document.getElementById('welcome-text').textContent = 'Welcome, ' + (u.email || 'user');
-    })
-    .catch(function () { showLogin(); });
+async function doRegister(event) {
+  event.preventDefault();
+  const email = document.getElementById('reg-email').value;
+  const password = document.getElementById('reg-password').value;
+  const r = await UOP.api('POST', '/api/users', { email, password });
+  if (!r.ok) {
+    UOP.toast(r.data && r.data.message ? r.data.message : 'Registration failed', 'err');
+    return false;
+  }
+  const l = await UOP.api('POST', '/api/auth/login', { email, password });
+  if (l.ok) { window.location.replace('/ui'); return false; }
+  showAuthTab('login');
+  return false;
 }
 
-function showLogin() {
-  document.getElementById('welcome-box').style.display = 'none';
-  document.getElementById('login-box').style.display = 'block';
+async function loadDashboard() {
+  document.getElementById('dashboard').style.display = '';
+  document.getElementById('auth-screen').style.display = 'none';
+
+  const ws = await UOP.api('GET', '/api/workspaces/my');
+  const workspaces = ws.ok ? ws.data : [];
+  document.getElementById('stat-workspaces').textContent = workspaces.length;
+
+  // Collect monitors across all my workspaces (member-scoped endpoint).
+  let monitors = [];
+  for (const w of workspaces) {
+    const m = await UOP.api('GET', '/api/v1/workspaces/' + encodeURIComponent(w.id) + '/monitors');
+    if (m.ok) monitors = monitors.concat(m.data.map((x) => ({ ...x, workspaceName: w.name })));
+  }
+  document.getElementById('stat-monitors').textContent = monitors.length;
+  document.getElementById('stat-active').textContent =
+    monitors.filter((m) => m.active).length;
+
+  // Reporting = descriptor applied without error (agent accepted config).
+  let reporting = 0;
+  for (const m of monitors) {
+    const s = await UOP.api('GET', '/api/v1/workspaces/' + encodeURIComponent(m.workspaceId)
+      + '/monitors/' + encodeURIComponent(m.id) + '/status');
+    if (s.ok && s.data.applied) reporting += 1;
+  }
+  document.getElementById('stat-reporting').textContent = reporting;
+
+  const box = document.getElementById('workspace-list');
+  if (!workspaces.length) {
+    box.innerHTML = '<div class="empty">You are not a member of any workspace yet. '
+      + '<a href="/ui/workspaces">Create one</a>.</div>';
+    return;
+  }
+  let html = '<table><thead><tr><th>Name</th><th>Description</th><th>Monitors</th><th></th></tr></thead><tbody>';
+  const counts = {};
+  monitors.forEach((m) => { counts[m.workspaceId] = (counts[m.workspaceId] || 0) + 1; });
+  workspaces.forEach((w) => {
+    html += '<tr><td>' + UOP.esc(w.name) + '</td>'
+      + '<td style="color:var(--text-muted)">' + UOP.esc(w.description || '') + '</td>'
+      + '<td>' + (counts[w.id] || 0) + '</td>'
+      + '<td><a class="btn ghost sm" href="/ui/monitors?ws=' + encodeURIComponent(w.id) + '">Open</a></td></tr>';
+  });
+  box.innerHTML = html + '</tbody></table>';
+
+  if (UOP.isDev) document.getElementById('dev-panel').style.display = '';
 }
 
-function logout() {
-  fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
-    .then(function () { location.reload(); })
-    .catch(function () { location.reload(); });
-}
-
-loadUser();
+(async function () {
+  const me = await UOP.boot('home');
+  if (me) {
+    await loadDashboard();
+  } else {
+    document.getElementById('auth-screen').style.display = '';
+  }
+})();
 </script>
 </body>
 </html>

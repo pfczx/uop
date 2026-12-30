@@ -301,8 +301,8 @@ class E2EAgentPlatformDbTest extends AbstractPostgresIntegrationTest {
     }
 
     private String extractRegistrationToken(String installCommand) {
-        // Extract token from command like: --registration-token <token>
-        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("--registration-token\\s+(\\S+)");
+        // Extract token from command like: --token <token>
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("--token\\s+(\\S+)");
         java.util.regex.Matcher matcher = pattern.matcher(installCommand);
         if (matcher.find()) {
             return matcher.group(1);

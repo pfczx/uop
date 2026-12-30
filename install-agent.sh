@@ -26,8 +26,10 @@ usage() {
     cat <<EOF
 Usage: $0 [OPTIONS]
 Options:
-    --platform <url>        Platform gRPC address (e.g., grpc://host:9090)
+    --platform <addr>       Platform gRPC address (host:port, e.g. monitoring.example.com:9090)
     --token <token>         Registration token (required for first run)
+    --jar-url <url>         Direct URL to the agent JAR (overrides --download-base)
+    --download-base <url>   Base URL for release downloads
     --install-dir <path>    Installation directory (default: /usr/local/bin)
     --config-dir <path>     Config directory (default: /etc/uop-agent)
     --user <user>           Service user (default: uop-agent)
@@ -41,6 +43,8 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --platform) PLATFORM_URL="$2"; shift 2 ;;
         --token) REGISTRATION_TOKEN="$2"; shift 2 ;;
+        --jar-url) JAR_URL_OVERRIDE="$2"; shift 2 ;;
+        --download-base) DOWNLOAD_BASE="$2"; shift 2 ;;
         --install-dir) INSTALL_DIR="$2"; shift 2 ;;
         --config-dir) CONFIG_DIR="$2"; shift 2 ;;
         --user) AGENT_USER="$2"; shift 2 ;;
@@ -65,6 +69,13 @@ case $ARCH in
     *) log_error "Unsupported architecture: $ARCH"; exit 1 ;;
 esac
 
+# AgentLauncher expects host:port; accept and strip scheme prefixes.
+case "$PLATFORM_URL" in
+    grpc://*) PLATFORM_URL="${PLATFORM_URL#grpc://}" ;;
+    http://*) log_warn "--platform should be a gRPC address (host:port); stripping http://"; PLATFORM_URL="${PLATFORM_URL#http://}" ;;
+    https://*) log_warn "--platform should be a gRPC address (host:port); stripping https://"; PLATFORM_URL="${PLATFORM_URL#https://}" ;;
+esac
+
 log_info "Installing UOP Agent ${AGENT_VERSION} for ${OS}/${ARCH}"
 
 # Check if running as root for system install
@@ -85,7 +96,11 @@ chown -R "$AGENT_USER:$AGENT_USER" "/var/lib/uop-agent" "/var/log/uop-agent"
 
 # Download agent JAR
 JAR_NAME="uop-agent-sdk-${AGENT_VERSION}-standalone.jar"
-JAR_URL="${DOWNLOAD_BASE}/${JAR_NAME}"
+if [[ -n "${JAR_URL_OVERRIDE:-}" ]]; then
+    JAR_URL="${JAR_URL_OVERRIDE}"
+else
+    JAR_URL="${DOWNLOAD_BASE}/${JAR_NAME}"
+fi
 JAR_PATH="${INSTALL_DIR}/${JAR_NAME}"
 
 log_info "Downloading agent from ${JAR_URL}"

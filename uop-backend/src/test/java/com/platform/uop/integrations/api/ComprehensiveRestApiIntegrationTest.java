@@ -947,8 +947,8 @@ class ComprehensiveRestApiIntegrationTest {
                 .extract()
                 .asString();
             
-            assertThat(response).contains("--registration-token");
-            assertThat(response).contains("http://localhost:8080");
+            assertThat(response).contains("--token");
+            assertThat(response).contains("--jar-url");
         }
 
         @Test

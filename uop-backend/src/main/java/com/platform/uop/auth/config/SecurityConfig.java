@@ -41,9 +41,16 @@ public class SecurityConfig {
       http.csrf(csrf -> csrf.disable());
     } else {
       // Login and setup are unauthenticated JSON POSTs; CSRF protection
-      // would reject them before they reach the controllers.
-      http.csrf(csrf -> csrf.ignoringRequestMatchers(
-          "/api/auth/login", "/api/auth/logout", "/api/setup/**"));
+      // would reject them before they reach the controllers. For the other
+      // state-changing endpoints the token is stored in a readable cookie
+      // so the browser frontends (Thymeleaf+HTMX now, React later) can send
+      // it back with the X-XSRF-TOKEN header.
+      http.csrf(csrf -> csrf
+          .csrfTokenRepository(
+              org.springframework.security.web.csrf.CookieCsrfTokenRepository
+                  .withHttpOnlyFalse())
+          .ignoringRequestMatchers(
+              "/api/auth/login", "/api/auth/logout", "/api/setup/**"));
     }
 
     boolean dev = env.acceptsProfiles(Profiles.of("dev"));
@@ -61,12 +68,21 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
                 .requestMatchers("/api/users").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
-                .requestMatchers("/actuator/**").permitAll();
+                .requestMatchers("/actuator/**").permitAll()
+                // Lightweight frontend: pages render for everyone; the data
+                // endpoints behind them still require authentication and
+                // the pages show a login form until /api/auth/me succeeds.
+                .requestMatchers("/ui/**", "/ui/styles.css", "/ui/theme.js").permitAll()
+                .requestMatchers("/webjars/**").permitAll()
+                .requestMatchers("/install-agent.sh").permitAll()
+                // Agent jar download: the controller authenticates via a
+                // registration token (fresh machine onboarding) or a
+                // manager session itself.
+                .requestMatchers("/api/v1/workspaces/*/monitors/*/agent/jar").permitAll()
+                .requestMatchers("/favicon.ico", "/css/**", "/js/**", "/images/**").permitAll();
             if (dev) {
                 auth.requestMatchers("/api/dev/**").permitAll()
-                    .requestMatchers("/webjars/**").permitAll()
-                    .requestMatchers("/playground.html", "/favicon.ico", "/css/**", "/js/**", "/images/**").permitAll()
-                    .requestMatchers("/ui/**").permitAll();
+                    .requestMatchers("/playground.html").permitAll();
             } else {
                 auth.requestMatchers("/playground.html").denyAll();
             }

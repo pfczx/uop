@@ -290,7 +290,7 @@ class MonitorControllerIT extends AbstractPostgresIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(result -> {
           String body = result.getResponse().getContentAsString();
-          assertThat(body).contains("--registration-token");
+          assertThat(body).contains("--token");
         });
   }
 
